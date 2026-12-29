@@ -1,0 +1,139 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% git-ldiff manual: generated from README.md by check_release --manual.
+% Edit README's source and this template, then rebuild the manual.
+% Repository: @@REPOSITORY@@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[a4paper]{amsart}
+\usepackage[
+  layout=a4paper,
+  footskip=16mm,
+  hmargin=16mm,
+  includefoot,
+  top=0.05\paperheight,
+  bottom=0.12\paperheight,
+]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[svgnames]{xcolor}
+% A dark-red sunset, with latexdiff red/blue accents for the badges.
+\definecolor{DiffHeaderTop}{HTML}{560F1D}
+\definecolor{DiffHeaderMiddle}{HTML}{AD3426}
+\definecolor{DiffHeaderBottom}{HTML}{EF8B38}
+\definecolor{DiffHeaderBorder}{HTML}{7A2422}
+\definecolor{DiffCloudLight}{HTML}{FFE1B3}
+\definecolor{DiffCloudDark}{HTML}{4D1020}
+\definecolor{DiffDeleteInk}{HTML}{7A3342}
+\definecolor{DiffBadgePale}{HTML}{FBF0F2}
+\definecolor{DiffAddInk}{HTML}{244C78}
+\usepackage{booktabs}
+\usepackage{fvextra}
+\usepackage{needspace}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\makeatletter
+\newcommand{\GitLdiffOptionHeading}{\@startsection{paragraph}{4}{0pt}
+  {-6pt plus -2pt minus -1pt}{3pt}
+  {\normalfont\bfseries\color{NavyBlue}}}
+\makeatother
+\newenvironment{GitLdiffOptionDescription}
+  {\begin{list}{}{\setlength{\leftmargin}{2em}\setlength{\rightmargin}{0pt}%
+    \setlength{\listparindent}{0pt}%
+    \setlength{\topsep}{0pt}\setlength{\parsep}{4pt plus 1pt}%
+    \setlength{\itemsep}{0pt}}\item\relax}
+  {\end{list}}
+\usepackage{tikz}
+\usetikzlibrary{shadows.blur,fadings}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,urlcolor=SlateBlue]{hyperref}
+\hypersetup{
+  pdftitle={git-ldiff and git-lpdf - @@VERSION@@},
+  pdfauthor={@@AUTHOR@@},
+  pdfsubject={@@DESCRIPTION@@},
+  pdfkeywords={Git, LaTeX, latexdiff, PDF, version control},
+}
+\tikzset{
+  shadowed/.style={
+    blur shadow={shadow blur steps=5},
+    draw=DiffHeaderBorder,shade,
+    rounded corners=8pt,
+    top color=DiffHeaderTop,
+    bottom color=DiffHeaderBottom,
+    middle color=DiffHeaderMiddle,
+  },
+  boxes/.style={
+    font=\sffamily\small,
+    inner sep=5pt,
+    rectangle,
+    rounded corners=8pt,
+    shade=false,
+    opacity=1,fill opacity=1,draw opacity=1,text opacity=1,
+    draw=DiffDeleteInk!45,fill=DiffBadgePale,
+  },
+  authorbox/.style={boxes,text=DiffDeleteInk},
+  versionbox/.style={boxes,text=DiffAddInk}
+}
+\tikzfading[name=DiffCloudFade,
+  inner color=transparent!0,outer color=transparent!100]
+\newcommand\GitLdiffTitle{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[yshift=-3cm] at (current page.north west)
+      {\begin{tikzpicture}[remember picture,overlay]
+        \draw[shadowed] (30mm,0) rectangle (\paperwidth-30mm,16mm);
+        % Soft, fixed cloud wisps: texture is clipped and drawn below all text.
+        \begin{scope}
+          \clip[rounded corners=8pt]
+            (30mm,0) rectangle (\paperwidth-30mm,16mm);
+          \foreach \cx/\cy/\rx/\ry/\alpha in {
+            .03/14.0/22/2.5/.16, .16/12.8/18/1.7/.12,
+            .29/14.6/27/2.4/.14, .44/13.4/21/1.5/.10,
+            .60/15.2/28/2.7/.15, .78/13.7/24/2.0/.13,
+            .96/14.5/26/2.8/.17, .08/3.8/28/2.0/.12,
+            .23/2.2/22/1.6/.15, .39/3.0/25/2.1/.11,
+            .57/1.4/30/2.2/.16, .75/3.5/23/1.7/.12,
+            .91/1.8/28/2.4/.16, .04/8.5/17/1.5/.08,
+            .96/8.0/20/1.8/.09}
+            \path[fill=DiffCloudLight,draw=none,opacity=\alpha,
+              path fading=DiffCloudFade]
+              ({30mm+\cx*(\paperwidth-60mm)},\cy mm)
+              ellipse[x radius=\rx mm,y radius=\ry mm];
+          \foreach \cx/\cy/\rx/\ry/\alpha in {
+            .12/11.0/24/1.8/.10, .34/15.0/30/1.5/.09,
+            .69/11.8/25/1.6/.08, .88/14.8/24/1.8/.10,
+            .20/4.8/26/1.4/.07, .64/4.2/30/1.6/.07}
+            \path[fill=DiffCloudDark,draw=none,opacity=\alpha,
+              path fading=DiffCloudFade]
+              ({30mm+\cx*(\paperwidth-60mm)},\cy mm)
+              ellipse[x radius=\rx mm,y radius=\ry mm];
+        \end{scope}
+        \node[white,font=\normalfont\Huge\sffamily\bfseries]
+          at (.5\paperwidth,8mm) {git-ldiff and git-lpdf};
+        \node[anchor=west,authorbox] at (4cm,0cm) {@@AUTHOR@@};
+        \node[anchor=east,versionbox] at (\paperwidth-4cm,0) {Version @@VERSION@@};
+      \end{tikzpicture}};
+  \end{tikzpicture}
+  \vspace*{20mm}
+}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}
+  {-16pt plus -4pt minus -2pt}{8pt}
+  {\normalfont\Large\sffamily\bfseries\color{NavyBlue}}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{0pt}
+  {-8pt plus -2pt minus -1pt}{3pt}
+  {\normalfont\normalsize\bfseries\color{NavyBlue}}}
+\def\ps@plain{%
+  \def\@evenfoot{\normalfont\small\thepage\hfill\textsf{git-ldiff and git-lpdf}}%
+  \def\@oddfoot{\normalfont\small Version @@VERSION@@ --- @@DATE@@\hfill\thepage}%
+  \def\@evenhead{}%
+  \def\@oddhead{}%
+}
+\let\ps@firstpage\ps@plain
+\pagestyle{plain}
+\makeatother
+\begin{document}
+\raggedbottom
+\emergencystretch=3em
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\GitLdiffTitle
+
+% BEGIN GENERATED README BODY
+@@BODY@@
+% END GENERATED README BODY
+\end{document}

@@ -1,0 +1,10 @@
+* text=auto
+/git-ldiff text eol=lf
+/check_release text eol=lf
+*.py text eol=lf
+*.tex text eol=lf
+*.md text eol=lf
+*.ini text eol=lf
+*.yml text eol=lf
+*.cmd text eol=crlf
+*.pdf binary

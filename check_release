@@ -1,0 +1,812 @@
+#!/usr/bin/env python3
+"""Check Git-ldiff, run grouped tests, and build documentation and CTAN archives."""
+
+import argparse
+import ast
+from collections import defaultdict
+from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import dataclass
+import gzip
+import io
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+from urllib.parse import urlsplit
+import venv
+
+ROOT = Path(__file__).resolve().parent
+MINIMUM_PYTHON = (3, 10)
+
+
+class Reporter:
+    """Keep successful checks compact and attach diagnostics to failures."""
+
+    def __init__(self, stream=None):
+        self.stream = sys.stdout if stream is None else stream
+        self.colour = self.stream.isatty() and 'NO_COLOR' not in os.environ
+        self.reset = '\033[0m\033[39m\033[49m' if self.colour else ''
+        self.failures = 0
+        self.warnings = 0
+
+    def heading(self, text):
+        style = '\033[1m' if self.colour else ''
+        print(f'\n{self.reset}{style}{text}{self.reset}', file=self.stream, flush=True)
+
+    def result(self, status, name, detail=''):
+        if status == 'progress':
+            return
+        if detail and '\n' not in str(detail).strip():
+            inline = name + ': ' + str(detail).strip()
+            if len(inline) + 4 <= shutil.get_terminal_size(fallback=(80, 24)).columns:
+                name, detail = inline, ''
+        symbol, colour = {
+            'success': ('✓', '\033[1;38;2;34;139;34m'),
+            'failure': ('✗', '\033[1;31m'),
+            'warning': ('!', '\033[1;33m'),
+            'skip': ('-', '\033[1;33m'),
+            'progress': ('…', ''),
+        }[status]
+        try:
+            symbol.encode(self.stream.encoding or 'utf-8')
+        except (AttributeError, LookupError, UnicodeEncodeError):
+            symbol = {'success': '+', 'failure': 'x', 'warning': '!',
+                      'skip': '-', 'progress': '...'}[status]
+        if not self.colour:
+            colour = ''
+        print(f'{self.reset}  {colour}{symbol}{self.reset} {name}{self.reset}',
+              file=self.stream, flush=True)
+        if detail:
+            for line in str(detail).strip().splitlines():
+                print(self.reset + '    ' + line + self.reset, file=self.stream, flush=True)
+        self.failures += status == 'failure'
+        self.warnings += status == 'warning'
+
+
+@dataclass
+class SuiteOutcome:
+    result: unittest.TestResult
+    output: str
+    seconds: float
+
+
+def run_suite(suite):
+    """Capture Python and child-process output while retaining full diagnostics."""
+    start = time.monotonic()
+    with tempfile.TemporaryFile(mode='w+', encoding='utf-8', errors='replace') as log:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        saved = [os.dup(1), os.dup(2)]
+        try:
+            os.dup2(log.fileno(), 1)
+            os.dup2(log.fileno(), 2)
+            with redirect_stdout(log), redirect_stderr(log):
+                result = unittest.TextTestRunner(stream=log, verbosity=2).run(suite)
+        finally:
+            log.flush()
+            for descriptor, original in enumerate(saved, 1):
+                os.dup2(original, descriptor)
+                os.close(original)
+        log.seek(0)
+        output = log.read()
+    return SuiteOutcome(result, output, time.monotonic() - start)
+
+
+def flatten(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from flatten(item)
+        else:
+            yield item
+
+
+def _counts(result):
+    failed = set()
+    for test, _ in result.failures + result.errors:
+        failed.add(getattr(test, 'test_case', test).id())
+    failed.update(test.id() for test in result.unexpectedSuccesses)
+    skipped = len(result.skipped)
+    expected = len(result.expectedFailures)
+    passed = max(0, result.testsRun - len(failed) - skipped - expected)
+    return result.testsRun, passed, len(failed), skipped, expected
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    status: str
+    detail: str = ""
+
+
+def _environment():
+    environment = {
+        key: value for key, value in os.environ.items()
+        if not key.startswith(("GIT_", "_ARGCOMPLETE"))
+        and key not in ("PYTHONPATH", "PYTHONHOME")
+    }
+    environment.update(PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
+                       PYTHONNOUSERSITE="1", GIT_CONFIG_GLOBAL=os.devnull,
+                       GIT_CONFIG_SYSTEM=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                       GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
+                       NO_COLOR="1", TERM="dumb", COLUMNS="80")
+    return environment
+
+
+def _run(arguments, root, repository=False):
+    environment = _environment()
+    if repository:
+        # Read the checkout as Git normally would, including line-ending and
+        # filter settings. Disabling the user's config can invent dirty files.
+        for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"):
+            if name in os.environ:
+                environment[name] = os.environ[name]
+            else:
+                environment.pop(name, None)
+    return subprocess.run(arguments, cwd=root, env=environment,
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=30)
+
+
+def _repository(root, strict):
+    if not (root / ".git").exists():
+        return [CheckResult(name, "skip", "No Git checkout at this root")
+                for name in ("repository", "whitespace")]
+    git = ["git", "--no-pager", "--no-optional-locks", "-C", str(root)]
+    top = _run(git + ["rev-parse", "--show-toplevel"], root, repository=True)
+    if top.returncode or Path(top.stdout.strip()).resolve() != root:
+        return [CheckResult(name, "skip", "This is not the root of its own Git checkout")
+                for name in ("repository", "whitespace")]
+    branch = _run(git + ["symbolic-ref", "--quiet", "--short", "HEAD"], root, repository=True)
+    head = _run(git + ["rev-parse", "--short", "HEAD"], root, repository=True)
+    status = _run(git + ["status", "--short", "--untracked-files=normal"], root, repository=True)
+    if status.returncode:
+        raise ValueError(status.stderr.strip() or "Cannot read Git status")
+    dirty = status.stdout.strip()
+    description = f"{branch.stdout.strip() or 'detached HEAD'} at {head.stdout.strip() or 'unborn HEAD'}"
+    results = [CheckResult("repository", "failure" if dirty else "success",
+                           description + ("\n" + dirty if dirty else "; clean"))]
+    differences = [_run(git + ["diff", "--check", *args], root, repository=True)
+                   for args in ([], ["--cached"])]
+    errors = [result.stdout.strip() or result.stderr.strip()
+              for result in differences if result.returncode]
+    results.append(CheckResult("whitespace", "failure" if errors else "success",
+                               "\n".join(errors) or "Staged and unstaged diffs are clean"))
+    return results
+
+
+def _metadata(root, readme=None):
+    metadata = {}
+    for number, line in enumerate((root / "git-ldiff.ini").read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if "=" not in line:
+            raise ValueError(f"git-ldiff.ini:{number}: expected key = value")
+        key, value = (part.strip() for part in line.split("=", 1))
+        key = key.lower()
+        if not key or key in metadata:
+            raise ValueError(f"git-ldiff.ini:{number}: empty or duplicate key {key!r}")
+        metadata[key] = value
+    required = "program version python author author_email description license repository url requirements".split()
+    missing = [key for key in required if not metadata.get(key)]
+    if missing:
+        raise ValueError("git-ldiff.ini: missing metadata: " + ", ".join(missing))
+    if metadata["program"] != "git-ldiff":
+        raise ValueError("git-ldiff.ini: program must be git-ldiff")
+    if not re.fullmatch(r"\d+(?:\.\d+){1,3}(?:(?:a|b|rc|\.post|\.dev)\d+)?", metadata["version"]):
+        raise ValueError("git-ldiff.ini: invalid release version")
+    if metadata["python"] != "3.10":
+        raise ValueError("git-ldiff.ini: python must match the supported minimum, Python 3.10")
+    if metadata["requirements"].lower() != "python " + metadata["python"]:
+        raise ValueError("git-ldiff.ini: requirements disagrees with python")
+    for key in ("author_email", "email"):
+        if key in metadata and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", metadata[key]):
+            raise ValueError(f"git-ldiff.ini: invalid {key}")
+    for key in ("url", "repository"):
+        url = urlsplit(metadata[key])
+        if url.scheme != "https" or not url.netloc or not url.path.strip("/"):
+            raise ValueError(f"git-ldiff.ini: invalid HTTPS {key}")
+    if metadata["url"].rstrip("/") != metadata["repository"].rstrip("/"):
+        raise ValueError("git-ldiff.ini: url disagrees with repository")
+    if readme is None:
+        readme = (root / "README.md").read_text(encoding="utf-8")
+    versions = re.findall(r"(?:python-|Python )(\d+\.\d+)(?:%2B| or later)", readme)
+    if not versions or any(version != metadata["python"] for version in versions):
+        raise ValueError("README.md: Python requirement disagrees with git-ldiff.ini")
+    if metadata["repository"].rstrip("/") not in readme:
+        raise ValueError("README.md: project URL disagrees with git-ldiff.ini")
+    return metadata
+
+
+def _syntax(root):
+    files = {root / "git-ldiff", root / "check_release"}
+    files.update(root.glob("*.py"))
+    if (root / "check_release").is_file():
+        files.add(root / "check_release")
+    for directory in (root / "tests",):
+        files.update(path for path in directory.rglob("*.py")
+                     if not {"venv", ".venv", ".test-results", "__pycache__"}.intersection(path.relative_to(root).parts))
+    trees, errors = {}, []
+    for path in sorted(files):
+        try:
+            trees[path.relative_to(root).as_posix()] = ast.parse(path.read_text(encoding="utf-8"), filename=str(path), feature_version=MINIMUM_PYTHON)
+        except (OSError, UnicodeError, SyntaxError) as error:
+            errors.append(f"{path.relative_to(root)}: {error}")
+    for required in ("git-ldiff", "check_release"):
+        if not (root / required).is_file():
+            errors.append(f"Missing {required}")
+    return trees, errors
+
+
+
+def bootstrap(root):
+    """Create and reuse an offline, standard-library-only virtual environment."""
+    environment = Path(root) / '.venv'
+    scripts = environment / ('Scripts' if os.name == 'nt' else 'bin')
+    python = scripts / ('python.exe' if os.name == 'nt' else 'python')
+    if environment.exists() and not (environment / 'pyvenv.cfg').is_file():
+        raise RuntimeError(f'{environment} is not a virtual environment; rename it and retry.')
+    if not python.is_file():
+        if environment.exists():
+            raise RuntimeError(f'{environment} has no Python; recreate it and retry.')
+        venv.EnvBuilder(with_pip=False).create(environment)
+    probe = _run([str(python), '-B', '-c',
+                  'import sys; sys.exit(sys.version_info < (3, 10))'], root)
+    if probe.returncode:
+        raise RuntimeError('.venv needs a working Python 3.10 or later; recreate it and retry.\n' +
+                           (probe.stderr or probe.stdout).strip())
+    return python
+
+
+def _load_program(root):
+    return runpy.run_path(str(Path(root) / 'git-ldiff'), run_name='_git_ldiff_release')
+
+
+def run_checks(root, strict=False):
+    """Yield independent project checks without changing tracked files."""
+    root = Path(root).resolve()
+    try:
+        yield from _repository(root, strict)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        yield CheckResult('repository', 'failure', str(error))
+        yield CheckResult('whitespace', 'skip', 'Repository check failed')
+    try:
+        metadata = _metadata(root)
+        yield CheckResult('metadata', 'success',
+                          f"git-ldiff {metadata['version']}; Python >= {metadata['python']}")
+    except (OSError, UnicodeError, ValueError) as error:
+        yield CheckResult('metadata', 'failure', str(error))
+    _, errors = _syntax(root)
+    yield CheckResult('syntax', 'failure' if errors else 'success',
+                      '\n'.join(errors) or 'Python 3.10 grammar')
+    if errors:
+        for name in ('CLI', 'README'):
+            yield CheckResult(name, 'skip', 'Python syntax check failed')
+        return
+    namespace = None
+    try:
+        namespace = _load_program(root)
+        for mode in ('ldiff', 'lpdf'):
+            help_text = namespace['parser'](mode).format_help()
+            if f'git {mode}' not in help_text or 'README.md' not in help_text:
+                raise ValueError(f'git {mode}: incomplete command help')
+        result = _run([sys.executable, '-B', str(root / 'git-ldiff'), '--help'], root)
+        if result.returncode:
+            raise ValueError((result.stderr or result.stdout).strip())
+        yield CheckResult('CLI', 'success', 'git ldiff and git lpdf')
+    except (OSError, UnicodeError, ValueError, KeyError, ImportError, subprocess.SubprocessError) as error:
+        yield CheckResult('CLI', 'failure', str(error))
+    if namespace is None:
+        yield CheckResult('README', 'skip', 'Could not load the program')
+        return
+    try:
+        if (root / 'README.md').read_text(encoding='utf-8') != namespace['readme_text']():
+            raise ValueError('README.md is out of date; run ./check_release --docs')
+        if (root / 'README.rst').exists():
+            raise ValueError('Obsolete README.rst is still present')
+        yield CheckResult('README', 'success', 'Generated Markdown is current')
+    except (OSError, UnicodeError, ValueError, KeyError) as error:
+        yield CheckResult('README', 'failure', str(error))
+
+
+def _write_generated(path, content):
+    """Replace a generated file atomically and preserve its permissions."""
+    path = Path(path)
+    descriptor, temporary = tempfile.mkstemp(prefix='.' + path.name + '-', dir=path.parent)
+    try:
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(content)
+        if path.exists():
+            shutil.copymode(path, temporary)
+        else:
+            os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _manual_blocks(document):
+    """Remove the web title, images, and repository-only sections from the manual."""
+    def clean(value):
+        if isinstance(value, list):
+            result = []
+            for item in value:
+                filtered = clean(item)
+                if filtered is not None:
+                    result.append(filtered)
+            return result
+        if not isinstance(value, dict):
+            return value
+        if value.get('t') == 'Image':
+            return None
+        result = {key: clean(item) for key, item in value.items()}
+        if result.get('t') in ('Para', 'Plain') and not any(
+                item.get('t') not in ('Space', 'SoftBreak', 'LineBreak')
+                for item in result.get('c', [])):
+            return None
+        if result.get('t') == 'Link' and not result['c'][1]:
+            return None
+        return result
+
+    result, omit_level, removed_title = [], None, False
+    for block in document['blocks']:
+        if block.get('t') == 'Header':
+            level, attributes, title = block['c']
+            if omit_level is not None and level <= omit_level:
+                omit_level = None
+            if omit_level is not None:
+                continue
+            heading = _manual_inline_text(title).strip().casefold()
+            if heading in ('installation', 'development'):
+                omit_level = level
+                continue
+            if level == 1 and not removed_title:
+                removed_title = True
+                continue
+            attributes[1] = list(dict.fromkeys([*attributes[1], 'unnumbered', 'unlisted']))
+        if omit_level is not None:
+            continue
+        filtered = clean(block)
+        if filtered is not None:
+            if filtered.get('t') == 'Header':
+                heading = _manual_inline_text(filtered['c'][2]).strip().casefold()
+                space = {'feature requests and bug reports': 8,
+                         'licence': 12, 'license': 12}.get(heading)
+                if space:
+                    result.append({'t': 'RawBlock', 'c': [
+                        'latex', rf'\Needspace{{{space}\baselineskip}}']})
+            result.extend(_manual_cli_blocks(filtered))
+    return dict(document, blocks=result)
+
+
+def _manual_prose(text):
+    """Reflow CLI help into ordinary paragraphs, retaining inline code spans."""
+    blocks = []
+    for paragraph in re.split(r'\n\s*\n', text.strip()):
+        paragraph = re.sub(r'(?<=\S)-[ \t]*\n[ \t]*(?=\S)', '-', paragraph)
+        paragraph = ' '.join(paragraph.split())
+        if not paragraph:
+            continue
+        inlines = []
+        for part in re.split(r'(`[^`]+`)', paragraph):
+            if part.startswith('`') and part.endswith('`'):
+                inlines.append({'t': 'Code', 'c': [['', [], []], part[1:-1]]})
+            else:
+                inlines.extend({'t': 'Space'} if token.isspace() else
+                               {'t': 'Str', 'c': token}
+                               for token in re.findall(r'\s+|\S+', part))
+        blocks.append({'t': 'Para', 'c': inlines})
+    return blocks
+
+
+def _manual_cli_blocks(block):
+    """Give generated command help BibUpdate's option-heading/prose layout."""
+    if block.get('t') != 'CodeBlock':
+        return [block]
+    attributes, text = block['c']
+    if not re.match(r'^usage: git (?:ldiff|lpdf)\b', text):
+        return [block]
+    sections = list(re.finditer(
+        r'^(positional arguments|options|optional arguments|examples):[ \t]*$',
+        text, re.MULTILINE))
+    if not any(section[1] in ('options', 'optional arguments') for section in sections):
+        return [block]
+
+    def code(value):
+        return {'t': 'CodeBlock', 'c': [attributes, value.strip('\n')]}
+
+    def heading(level, title, signature=False):
+        inline = ({'t': 'Code', 'c': [['', [], []], title]} if signature else
+                  {'t': 'Str', 'c': title})
+        return {'t': 'Header', 'c': [level, ['', ['unnumbered', 'unlisted'], []], [inline]]}
+
+    prefix = text[:sections[0].start()].strip()
+    synopsis, _, description = prefix.partition('\n\n')
+    result = [code(synopsis), *_manual_prose(description)]
+    for index, section in enumerate(sections):
+        end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
+        body = text[section.end():end].strip('\n')
+        title = {'positional arguments': 'Arguments', 'options': 'Options',
+                 'optional arguments': 'Options', 'examples': 'Examples'}[section[1]]
+        result.extend([{'t': 'RawBlock', 'c': ['latex', r'\Needspace{4\baselineskip}']},
+                       heading(3, title)])
+        if section[1] == 'examples':
+            commands, prose = [], []
+            for line in body.splitlines():
+                if not prose and (not line.strip() or line.startswith('  ')):
+                    commands.append(line[2:] if line.startswith('  ') else '')
+                else:
+                    prose.append(line)
+            if any(line.strip() for line in commands):
+                result.append(code('\n'.join(commands)))
+            result.extend(_manual_prose('\n'.join(prose)))
+            continue
+
+        entries, signature, description = [], None, []
+        for line in body.splitlines():
+            action = re.fullmatch(r'  (\S.*?)(?: {2,}(\S.*))?', line)
+            if action:
+                if signature is not None:
+                    entries.append((signature, '\n'.join(description)))
+                signature, detail = action.groups()
+                description = [detail] if detail else []
+            elif signature is not None and (not line.strip() or line.startswith(' ')):
+                description.append(line.strip())
+            else:
+                # Leave unfamiliar help layouts intact rather than omit text.
+                return [block]
+        if signature is not None:
+            entries.append((signature, '\n'.join(description)))
+        if not entries:
+            return [block]
+        for signature, description in entries:
+            result.append(heading(4, signature, signature=True))
+            paragraphs = _manual_prose(description)
+            if paragraphs:
+                result.extend([
+                    {'t': 'RawBlock', 'c': ['latex', r'\begin{GitLdiffOptionDescription}']},
+                    *paragraphs,
+                    {'t': 'RawBlock', 'c': ['latex', r'\end{GitLdiffOptionDescription}']},
+                ])
+    return result
+
+
+def _manual_inline_text(inlines):
+    """Extract heading/paragraph text without treating link URLs as prose."""
+    pieces = []
+    for inline in inlines:
+        kind, value = inline.get('t'), inline.get('c')
+        if kind == 'Str':
+            pieces.append(value)
+        elif kind in ('Space', 'SoftBreak', 'LineBreak'):
+            pieces.append(' ')
+        elif kind == 'Code':
+            pieces.append(value[1])
+        elif kind == 'Link':
+            pieces.append(_manual_inline_text(value[1]))
+        elif kind in ('Emph', 'Strong', 'Strikeout', 'SmallCaps', 'Superscript', 'Subscript'):
+            pieces.append(_manual_inline_text(value))
+    return ''.join(pieces)
+
+
+def _manual_latex_quote(text):
+    replacements = {'\\': r'\textbackslash{}', '&': r'\&', '%': r'\%',
+                    '$': r'\$', '#': r'\#', '_': r'\_', '{': r'\{',
+                    '}': r'\}', '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
+    return ''.join(replacements.get(character, character) for character in text)
+
+
+def _manual_run(command, *, input=None, cwd=None):
+    result = subprocess.run(command, input=input, cwd=cwd, capture_output=True,
+                            text=True, encoding='utf-8', errors='replace', timeout=120)
+    if result.returncode:
+        raise RuntimeError(f'{Path(command[0]).name} failed:\n' +
+                           (result.stderr or result.stdout).strip())
+    return result.stdout
+
+
+def _manual_source(root, readme, metadata, pandoc):
+    """Convert the current README to a standalone Bibupdate-style manual."""
+    template = root / 'doc' / 'manual-template.tex'
+    if not template.is_file():
+        raise RuntimeError('Missing doc/manual-template.tex; keep it with check_release.')
+    document = json.loads(_manual_run([pandoc, '--from=gfm', '--to=json'], input=readme))
+    filtered = _manual_blocks(document)
+    fragment = _manual_run([pandoc, '--from=json', '--to=latex', '--no-highlight'],
+                           input=json.dumps(filtered))
+    fragment = fragment.replace(r'\begin{verbatim}',
+                                r'\begin{Verbatim}[breaklines=true,fontsize=\small]')
+    fragment = fragment.replace(r'\end{verbatim}', r'\end{Verbatim}')
+    fragment = fragment.replace(r'\paragraph*', r'\GitLdiffOptionHeading*')
+    values = {
+        'AUTHOR': _manual_latex_quote(metadata['author']),
+        'VERSION': _manual_latex_quote(metadata['version']),
+        'DATE': _manual_latex_quote(metadata.get('release date', '')),
+        'DESCRIPTION': _manual_latex_quote(metadata['description']),
+        'REPOSITORY': metadata['repository'],
+        'BODY': fragment.rstrip(),
+    }
+    source = template.read_text(encoding='utf-8')
+    for name, value in values.items():
+        marker = '@@' + name + '@@'
+        if marker not in source:
+            raise ValueError(f'doc/manual-template.tex: missing {marker}')
+        source = source.replace(marker, value)
+    if re.search(r'@@[A-Z]+@@', source):
+        raise ValueError('doc/manual-template.tex: unknown placeholder')
+    return source
+
+
+def _documentation_outputs(root, manual=False):
+    """Generate documentation completely before publishing any output files."""
+    root = Path(root).resolve()
+    readme = _load_program(root)['readme_text']()
+    outputs = {'README.md': readme.encode('utf-8')}
+    if manual:
+        pandoc, latexmk = shutil.which('pandoc'), shutil.which('latexmk')
+        if pandoc is None:
+            raise RuntimeError('Manual builds require Pandoc (https://pandoc.org); install it and retry.')
+        if latexmk is None:
+            raise RuntimeError('Manual PDF builds require latexmk and pdfLaTeX; install them with your TeX distribution.')
+        source = _manual_source(root, readme, _metadata(root, readme=readme), pandoc)
+        with tempfile.TemporaryDirectory(prefix='git-ldiff-manual-') as directory:
+            directory = Path(directory)
+            (directory / 'git-ldiff.tex').write_text(source, encoding='utf-8')
+            _manual_run([latexmk, '-pdf', '-g', '-interaction=nonstopmode', '-halt-on-error',
+                         '-no-shell-escape', 'git-ldiff.tex'], cwd=directory)
+            pdf = directory / 'git-ldiff.pdf'
+            if not pdf.is_file():
+                raise RuntimeError('latexmk did not produce git-ldiff.pdf')
+            outputs.update({'git-ldiff.tex': source.encode('utf-8'), 'git-ldiff.pdf': pdf.read_bytes()})
+    return outputs
+
+
+def build_documentation(root, manual=False):
+    """Build README, and optionally a standalone LaTeX source and PDF manual."""
+    root = Path(root).resolve()
+    outputs = _documentation_outputs(root, manual=manual)
+    # All conversion/compilation must succeed before replacing existing documents.
+    for name, content in outputs.items():
+        _write_generated(root / name, content)
+    return list(outputs)
+
+
+def ctan_readme_text(readme: str, metadata=None) -> str:
+    """Omit Development and optionally identify the release without web badges."""
+    output = []
+    omitted_level = None
+    fence = None
+    for line in readme.splitlines(keepends=True):
+        plain = line.rstrip('\r\n')
+        if fence is not None:
+            character, length = fence
+            if re.fullmatch(r' {0,3}' + re.escape(character) +
+                            '{' + str(length) + r',}[ \t]*', plain):
+                fence = None
+            if omitted_level is None:
+                output.append(line)
+            continue
+        opening = re.fullmatch(r' {0,3}(`{3,}|~{3,})(.*)', plain)
+        if opening and not (opening[1][0] == '`' and '`' in opening[2]):
+            fence = (opening[1][0], len(opening[1]))
+            if omitted_level is None:
+                output.append(line)
+            continue
+        heading = re.fullmatch(r' {0,3}(#{1,6})(?:[ \t]+(.*))?', plain)
+        if heading is not None:
+            level = len(heading[1])
+            if omitted_level is not None and level <= omitted_level:
+                omitted_level = None
+            title = re.sub(r'[ \t]+#+[ \t]*$', '', heading[2] or '').strip()
+            if omitted_level is None and title.casefold() == 'development':
+                omitted_level = level
+        if omitted_level is None:
+            output.append(line)
+    result = ''.join(output)
+    if metadata is not None:
+        release = 'Version ' + metadata['version']
+        if metadata.get('release date'):
+            release += ', ' + metadata['release date']
+        title, _, remainder = result.partition('\n')
+        result = title + '\n\n' + release + '.\n' + remainder
+    return result
+
+
+def build_ctan_readme(root):
+    """Write the CTAN README without changing the repository README."""
+    root = Path(root).resolve()
+    readme = _load_program(root)['readme_text']()
+    metadata = _metadata(root, readme=readme) if (root / 'git-ldiff.ini').is_file() else None
+    path = root / 'dist' / 'ctan' / 'git-ldiff' / 'README.md'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _write_generated(path, ctan_readme_text(readme, metadata).encode('utf-8'))
+    return [path.relative_to(root).as_posix()]
+
+
+def build_ctan_archive(root):
+    """Package fresh user documentation and an explicit set of release sources."""
+    root = Path(root).resolve()
+    sources = ('LICENSE.txt', 'git-ldiff', 'git-ldiff.ini', 'git-ldiff.cmd',
+               'git-ldiff.py', 'git-lpdf.cmd', 'git-lpdf.py')
+    files = {}
+    for name in sources:
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f'CTAN archive requires a regular file: {name}')
+        files[name] = path.read_bytes()
+    readme = _load_program(root)['readme_text']()
+    metadata = _metadata(root, readme=readme)
+    documentation = _documentation_outputs(root, manual=True)
+    documentation['README.md'] = ctan_readme_text(
+        documentation['README.md'].decode('utf-8'), metadata).encode('utf-8')
+    files.update({name: documentation[name]
+                  for name in ('README.md', 'git-ldiff.tex', 'git-ldiff.pdf')})
+
+    # A fixed allowlist excludes checkout files and stale dist/build products.
+    # Normalised archive headers avoid leaking local users, paths or timestamps.
+    content = io.BytesIO()
+    with gzip.GzipFile(filename='', fileobj=content, mode='wb', mtime=0) as compressed:
+        with tarfile.open(fileobj=compressed, mode='w', format=tarfile.USTAR_FORMAT) as archive:
+            for name, data in sorted(files.items()):
+                member = tarfile.TarInfo('git-ldiff/' + name)
+                member.size = len(data)
+                member.mode = 0o755 if name in ('git-ldiff', 'git-ldiff.py', 'git-lpdf.py') else 0o644
+                archive.addfile(member, io.BytesIO(data))
+    path = root / f"git-ldiff-{metadata['version']}.tar.gz"
+    # Only a complete, successfully compiled archive replaces an earlier build.
+    _write_generated(path, content.getvalue())
+    return [path.relative_to(root).as_posix()]
+
+
+def test_groups(root):
+    directory = Path(root) / 'tests'
+    if not directory.is_dir():
+        return []
+    suite = unittest.TestLoader().discover(str(directory))
+    groups = defaultdict(list)
+    for test in flatten(suite):
+        module = test.id().split('.')[0]
+        title = {'test_git_ldiff': 'Git repositories, LaTeX builds, and installation',
+                 'test_release': 'Release checker and generated documentation',
+                 'test_manual': 'README-based PDF manual',
+                 'test_ctan_readme': 'CTAN README export',
+                 'test_ctan_archive': 'CTAN upload archive',
+                 'test_windows_launchers': 'Windows launchers and installation',
+                 'test_source_selection': 'Nested documents and source isolation',
+                 'test_diff_inputs': 'Included-file changes in LaTeX diffs',
+                 'test_tex_integration': 'Real TeX integration builds'}.get(
+                     module, module.removeprefix('test_').replace('_', ' ').capitalize())
+        groups[title].append(test)
+    return [(title, unittest.TestSuite(tests)) for title, tests in groups.items()]
+
+
+def main(argv=None, root=ROOT):
+    parser = argparse.ArgumentParser(prog='check_release', description=__doc__)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--checks-only', action='store_true', help='run project checks without tests')
+    selection.add_argument('--tests-only', action='store_true', help='run tests without project checks')
+    selection.add_argument('--docs', action='store_true', help='regenerate README.md without checking or testing')
+    selection.add_argument('--manual', action='store_true', help='build README.md and the LaTeX/PDF manual (requires Pandoc and TeX)')
+    selection.add_argument('--ctan-readme', action='store_true', help='write dist/ctan/git-ldiff/README.md without Development')
+    selection.add_argument('--ctan', '--ctan-archive', action='store_true',
+                           help='run release checks and tests, then build git-ldiff-VERSION.tar.gz in the project root (requires Pandoc and TeX)')
+    parser.add_argument('-f', '--force', action='store_true',
+                        help='with --ctan, build the archive even if release checks or tests fail')
+    parser.add_argument('-v', '--verbose', action='store_true', help='show every test and its output')
+    parser.add_argument('--no-bootstrap', action='store_true', help='use this Python without creating .venv')
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    options = parser.parse_args(arguments)
+    if options.force and not options.ctan:
+        parser.error('--force requires --ctan')
+    reporter = Reporter()
+    root = Path(root).resolve()
+    start = time.monotonic()
+    if sys.version_info < MINIMUM_PYTHON:
+        reporter.result('failure', 'Python 3.10 or later is required')
+        return 1
+    if not options.no_bootstrap:
+        try:
+            python = bootstrap(root)
+            if Path(sys.prefix).resolve() != (root / '.venv').resolve():
+                os.execv(str(python), [str(python), '-B', str(root / 'check_release'),
+                                      '--no-bootstrap', *arguments])
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            reporter.result('failure', 'Test environment', str(error))
+            return 1
+    building = options.docs or options.manual or options.ctan_readme
+    reporter.heading('Building Git-ldiff documentation' if building else 'Checking Git-ldiff')
+    reporter.result('success', f'Python {sys.version.split()[0]}', str(sys.executable))
+    if building:
+        try:
+            paths = (build_ctan_readme(root) if options.ctan_readme else
+                     build_documentation(root, manual=options.manual))
+            for path in paths:
+                reporter.result('success', 'Built ' + path)
+        except (OSError, UnicodeError, RuntimeError, ValueError, KeyError, ImportError, subprocess.SubprocessError) as error:
+            reporter.result('failure', 'Documentation build', str(error))
+            return 1
+        return 0
+    if not options.tests_only:
+        reporter.heading('Repository, configuration, and documentation')
+        titles = {'repository': 'Git working tree', 'whitespace': 'Whitespace',
+                  'metadata': 'git-ldiff.ini metadata', 'syntax': 'Python syntax',
+                  'CLI': 'Command help', 'README': 'Generated README'}
+        for result in run_checks(root):
+            detail = result.detail
+            lines = detail.splitlines()
+            if result.name == 'repository' and len(lines) > 1 and not options.verbose:
+                detail = lines[0] + f'; {len(lines) - 1} uncommitted entries (--verbose lists them)'
+            reporter.result(result.status, titles.get(result.name, result.name), detail)
+    totals = [0, 0, 0, 0, 0]
+    if not options.checks_only:
+        reporter.heading('Regression tests')
+        logs = []
+        try:
+            groups = test_groups(root)
+        except (ImportError, OSError, ValueError) as error:
+            reporter.result('failure', 'Test discovery', str(error))
+            groups = []
+        if not groups:
+            reporter.result('failure', 'No tests were discovered')
+        for title, suite in groups:
+            outcome = run_suite(suite)
+            counts = _counts(outcome.result)
+            totals = [old + new for old, new in zip(totals, counts)]
+            summary = f'{counts[0]} tests: {counts[1]} passed, {counts[2]} failed, {counts[3]} skipped'
+            if counts[4]:
+                summary += f', {counts[4]} expected failures'
+            summary += f' ({outcome.seconds:.1f}s)'
+            successful = outcome.result.wasSuccessful() and counts[0] > 0
+            reporter.result('success' if successful else 'failure', title + ': ' + summary,
+                            outcome.output if options.verbose or not successful else '')
+            for reason in dict.fromkeys(reason for _, reason in outcome.result.skipped):
+                reporter.result('skip', 'Skipped: ' + reason)
+            logs.append(title + '\n' + outcome.output)
+        try:
+            log_path = root / '.test-results' / 'last-run.log'
+            log_path.parent.mkdir(exist_ok=True)
+            log_path.write_text('\n'.join(logs), encoding='utf-8')
+            reporter.result('success', 'Full test log: .test-results/last-run.log')
+        except OSError as error:
+            reporter.result('warning', 'Could not save the full test log', str(error))
+    reporter.heading('Test outcome')
+    summary = ('Project checks completed' if options.checks_only else
+               f'{totals[0]} tests: {totals[1]} passed, {totals[2]} failed, {totals[3]} skipped')
+    if reporter.warnings:
+        summary += f'; {reporter.warnings} warning(s)'
+    failed = bool(reporter.failures)
+    reporter.result('failure' if failed else 'success',
+                    summary + f' ({time.monotonic() - start:.1f}s)')
+    if not options.ctan:
+        return 1 if failed else 0
+    if failed:
+        if not options.force:
+            reporter.result('failure', 'CTAN archive not built',
+                            'Release checks or tests failed; any existing archive is unchanged.\n'
+                            'Use --ctan --force to build despite these failures.')
+            return 1
+        reporter.result('warning', 'Forcing CTAN archive build despite release-check or test failures')
+    reporter.heading('Building Git-ldiff CTAN archive')
+    try:
+        for path in build_ctan_archive(root):
+            reporter.result('success', 'Built ' + path)
+    except (OSError, UnicodeError, RuntimeError, ValueError, KeyError, ImportError, subprocess.SubprocessError) as error:
+        reporter.result('failure', 'CTAN archive build', str(error))
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        Reporter().result('warning', 'Interrupted; remaining checks were not run')
+        sys.exit(130)

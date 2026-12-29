@@ -1,0 +1,9 @@
+*.py[cod]
+.test-results/
+.venv/
+/dist/
+__pycache__/
+git-ldiff.pdf
+git-ldiff.tex
+git-ldiff-*.tar.gz
+!/LICENSE.txt

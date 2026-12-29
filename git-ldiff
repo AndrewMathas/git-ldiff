@@ -1,88 +1,75 @@
 #!/usr/bin/env python3
-## ======================
-## git-ldiff and git-lpdf
-## ======================
+## # git-ldiff and git-lpdf
 ##
-## |version| |licence| |released|
+## [![Version](https://img.shields.io/github/v/tag/AndrewMathas/git-ldiff?color=success&label=git-ldiff)](https://github.com/AndrewMathas/git-ldiff/releases)
+## [![CTAN](https://img.shields.io/ctan/v/git-ldiff?color=blue)](https://ctan.org/pkg/git-ldiff)
+## ![Release date](https://img.shields.io/github/release-date/AndrewMathas/git-ldiff?label=released&color=red)
+## [![Requires Python 3.10+](https://img.shields.io/badge/requires-python3.10%2B-important)](https://www.python.org/)
+## [![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)
+## [![GPLv3](https://img.shields.io/badge/licence-GPL--3.0-blue?style=flat)](https://www.gnu.org/licenses/gpl-3.0.html)
 ##
-## .. |version| image:: https://img.shields.io/github/v/tag/AndrewMathas/git-ldiff?color=success&label=git-ldiff
-##    :alt: Latest version
-##
-## .. |licence| image:: https://img.shields.io/badge/licence-GPL--3.0-blue?style=flat-square
-##    :alt: GNU General Public License, Version 3, 29 June 2007
-##    :target: https://www.gnu.org/licenses/gpl-3.0.html
-##
-## .. |released| image:: https://img.shields.io/github/release-date/AndrewMathas/git-ldiff?label=released&color=red
-##    :alt: Release date
-##
-## A python script for producing PDF files from a git repository that tracks
+## A Python script for producing PDF files from a Git repository that tracks
 ## LaTeX documents. There are two modes:
 ##
-## - ldiff: uses latexdiff to produce a PDF that highlights the differences
+## - `git ldiff`: uses latexdiff to produce a PDF that highlights the differences
 ##   between two commits
-## - lpdf:  produces a PDF file for a given commit in the repository
+## - `git lpdf`: produces a PDF file for a given commit in the repository
 ##
 ## In both cases the commit information is printed as a banner down the
 ## left-hand margin of every page of the PDF. This script is partially
-## motivated by the script git-latexdiff_ and my attempts to get it to work the
-## way that I wanted. The script should be used from inside a git repository.
+## motivated by [git-latexdiff](https://github.com/git-latexdiff/git-latexdiff).
+## Run it from inside a Git repository.
+## The executable names are `git-ldiff` and `git-lpdf`; Git's external-command
+## convention also makes them available as `git ldiff` and `git lpdf`.
 ##
-## The main idea of the script is to provide an easy way to produce a PDF file
-## from a git repository that is clearly annotated with the commit data. For
-## example, using latexdiff_, the command
+## ```sh
+## git ldiff <commit>            # Compare a commit with the working copy
+## git ldiff <commit1> <commit2> # Compare two commits
+## git lpdf <commit>             # Typeset one commit
+## ```
 ##
-## .. code-block:: bash
+## Documents spread over several directories are supported. The repository's
+## directory structure is preserved and LaTeX runs beside the main file, so
+## relative `\input` and `\includegraphics` paths resolve correctly.
 ##
-##    > git ldiff <commit>
+## ## Installation
 ##
-## produces a PDF file that highlights the differences between the commit
-## <commit> and the current working copy, and
+## Git and Python 3.10 or later are required. Clone the repository, or download
+## the script. On Linux or macOS, run either:
 ##
-## .. code-block:: bash
+## ```sh
+## ./git-ldiff --install [directory]      # defaults to $HOME/bin
+## ./git-ldiff --linkinstall [directory]  # defaults to $HOME/bin
+## ```
 ##
-##    > git ldiff <commit1> <commit2>
+## The destination directory must already exist and be on your `PATH`.
+## `--install` copies the script to `<directory>/git-ldiff` and links
+## `<directory>/git-lpdf` to it. `--linkinstall` links both commands to the
+## script in this checkout. The installed commands are also available as
+## `git ldiff` and `git lpdf`.
 ##
-## produces a PDF file showing the differences between two commits. Similarly,
+## On Windows, use Python from Command Prompt or PowerShell, with an existing
+## destination directory on your `PATH`:
 ##
-## .. code-block:: bash
+## ```powershell
+## python git-ldiff --install "C:\Tools\bin"
+## # Or keep using the script in this checkout:
+## python git-ldiff --linkinstall "C:\Tools\bin"
+## ```
 ##
-##    > git lpdf <commit>
+## This creates launchers for both native Windows commands and Git for Windows
+## without requiring symbolic-link privileges. Python and Git must be on your
+## `PATH`. The installed commands remain `git ldiff` and `git lpdf`.
+## The `git-ldiff.py` and `git-lpdf.py` entry points are also suitable targets
+## for TeX Live's standard Windows executable wrappers; those wrappers are
+## supplied by the TeX distribution.
 ##
-## produces a PDF file for the commit <commit> of the main LaTeX file in the
-## current repository.
-##
-## Unlike the original bash implementation, LaTeX documents that are spread
-## over several directories are fully supported: the directory structure of the
-## repository is preserved when the files are extracted and LaTeX is run in the
-## directory containing the main file, so that relative \input and
-## \includegraphics paths resolve correctly.
-##
-## Andrew Mathas June 2014
-## Claude port to python September 2026
-##
-## Installation
-## ------------
-##
-## Clone the git repository, or download the script, and then type either:
-##
-## .. code-block:: bash
-##
-##   ./git-ldiff --install [directory]   # directory defaults to $HOME/bin
-##
-## or
-##
-## .. code-block:: bash
-##
-##   ./git-ldiff --linkinstall [directory]   # directory defaults to $HOME/bin
-##
-## The first version copies the script to <directory>/git-ldiff and creates a
-## link from <directory>/git-lpdf to <directory>/git-ldiff. The second variation
-## creates two links to the script in its current location, which is useful if
-## you have cloned the git repository for git-ldiff.
-##
-## The script makes use of the background_ package, latexmk_ and latexdiff_.
-## All three are available from ctan_ and are installed automatically with
-## TeXLive.
+## The script uses the [background](https://ctan.org/pkg/background) package,
+## [latexmk](https://ctan.org/pkg/latexmk), and
+## [latexdiff](https://ctan.org/pkg/latexdiff). Install these with your TeX
+## distribution. When latexmk is unavailable, the script runs the selected
+## LaTeX engine and BibTeX directly. No third-party Python packages are needed.
+## Use `--open ""` to build without opening a PDF viewer.
 
 from __future__ import annotations
 
@@ -90,6 +77,7 @@ import argparse
 import io
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -119,7 +107,8 @@ def debug(*args):
         print("[{}]".format(prog_name()), *args, file=sys.stderr)
 
 
-def run(command, cwd=None, capture=True, check=True, env=None, stdout=None):
+def run(command, cwd=None, capture=True, check=True, env=None, stdout=None,
+        return_result=False, strip=True):
     r"""Run `command`, returning its stripped standard output.
 
     Commands are always passed as a list so that file names containing spaces,
@@ -143,9 +132,10 @@ def run(command, cwd=None, capture=True, check=True, env=None, stdout=None):
     if check and result.returncode != 0:
         message = (result.stderr or b"").decode("utf-8", "replace").strip()
         raise GitLPDFError(f"{command[0]} failed: {message or result.returncode}")
-    if stdout is not None or not capture:
+    if stdout is not None or not capture or return_result:
         return result
-    return result.stdout.decode("utf-8", "replace").strip()
+    output = result.stdout.decode("utf-8", "replace")
+    return output.strip() if strip else output
 
 
 def git(*args, cwd=None, **kwargs):
@@ -169,16 +159,16 @@ class Repository:
 
     def __init__(self):
         try:
-            root = git("rev-parse", "--show-toplevel")
+            root = git("rev-parse", "--show-toplevel", strip=False).removesuffix("\n")
         except GitLPDFError:
             raise GitLPDFError("not inside a git repository?")
         self.root = Path(root).resolve()
         # where we were invoked from, relative to the root ('' at the top)
-        self.prefix = git("rev-parse", "--show-prefix")
+        self.prefix = git("rev-parse", "--show-prefix", strip=False).removesuffix("\n")
 
     def tracked_files(self) -> list[Path]:
         """All files tracked by the repository, relative to its root."""
-        out = git("-C", self.root, "ls-files", "-z")
+        out = git("-C", self.root, "ls-files", "-z", strip=False)
         return [Path(name) for name in out.split("\0") if name]
 
     def is_commit(self, rev: str) -> bool:
@@ -194,6 +184,8 @@ class Repository:
         """A one line description of `rev` for use in the banner."""
         if rev == WORKING_COPY:
             return time.strftime("Latest version: %a %d %b %Y")
+        if Path(rev).is_dir():
+            return f"Directory copy: {Path(rev).resolve()}"
         return git(
             "-C",
             self.root,
@@ -222,29 +214,62 @@ class Repository:
 # ---------------------------------------------------------------------------
 
 
+def directory_files(root: Path, destination: Path | None = None) -> list[Path]:
+    """List a directory copy without Git metadata or our preserved builds."""
+    files = []
+    excluded = destination.resolve() if destination is not None else None
+    for directory, names, filenames in os.walk(root, followlinks=False):
+        here = Path(directory)
+        names[:] = sorted(
+            name for name in names
+            if name != ".git"
+            and not (here / name).is_symlink()
+            and not (here / name / ".git-ldiff-build").is_file()
+            and (excluded is None or (here / name).resolve() != excluded)
+        )
+        for name in sorted(filenames):
+            path = here / name
+            if name not in (".git", ".git-ldiff-build") and path.is_file():
+                files.append(path.relative_to(root))
+    return files
+
+
 def materialise(repo: Repository, source: str, destination: Path) -> None:
-    r"""Populate `destination` with the repository files for `source`.
+    r"""Extract one source, preserving paths relative to that source's root.
 
-    `source` is either ``--`` (the working tree), the name of a directory
-    holding a copy of the repository, or anything that git recognises as a
-    commit. In every case the directory structure of the repository is
-    preserved, which is what allows \input{chapters/one} to work.
+    Working trees use their tracked files. A directory copy uses its own Git
+    index when it is a repository root, or its own files otherwise. Commits
+    are extracted with git archive, independently of the live index.
     """
+    destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
-
-    if source == WORKING_COPY or Path(source).is_dir():
-        top = repo.root if source == WORKING_COPY else Path(source).resolve()
+    if source == WORKING_COPY or Path(source).expanduser().is_dir():
+        top = repo.root if source == WORKING_COPY else Path(source).expanduser().resolve()
+        if destination == top:
+            raise GitLPDFError("the build directory cannot be the source directory")
         what = "working tree" if source == WORKING_COPY else f"directory {top}"
+        if source == WORKING_COPY:
+            names = repo.tracked_files()
+        else:
+            try:
+                git_root = git("-C", top, "rev-parse", "--show-toplevel", strip=False).removesuffix("\n")
+            except GitLPDFError:
+                git_root = ""
+            if git_root and Path(git_root).resolve() == top:
+                out = git("-C", top, "ls-files", "-z", strip=False)
+                names = [Path(name) for name in out.split("\0") if name]
+            else:
+                names = directory_files(top, destination)
         debug(f"copying {what} into {destination}")
         copied = 0
-        for name in repo.tracked_files():
+        for name in names:
             origin = top / name
-            if not origin.is_file():
-                debug(f"skipping {name}: not in {what}")
+            if not origin.is_file() or origin.resolve().is_relative_to(destination):
                 continue
-            target = destination / name  # <-- the relative path is kept
+            target = destination / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(origin, target)
+            target.chmod(target.stat().st_mode | 0o200)
             copied += 1
         if copied == 0:
             raise GitLPDFError(f"no repository files found in the {what}")
@@ -254,58 +279,75 @@ def materialise(repo: Repository, source: str, destination: Path) -> None:
         debug(f"extracting commit {source} into {destination}")
         archive = run(
             ["git", "-C", repo.root, "archive", "--format=tar", source],
-            stdout=subprocess.PIPE,
-            capture=False,
+            stdout=subprocess.PIPE, capture=False,
         )
-        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
-            # the data filter is only available, and only needed, from python 3.12
-            if hasattr(tarfile, "data_filter"):
-                tar.extractall(destination, filter="data")
-            else:
-                tar.extractall(destination)
+        try:
+            with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+                if hasattr(tarfile, "data_filter"):
+                    tar.extractall(destination, filter="data")
+                else:
+                    tar.extractall(destination)
+        except (OSError, tarfile.TarError) as error:
+            raise GitLPDFError(f"unable to extract {source}: {error}") from error
 
 
 # ---------------------------------------------------------------------------
 # finding the main LaTeX file
 # ---------------------------------------------------------------------------
 
-DOCUMENTCLASS = re.compile(r"^[^%]*\\documentclass", re.MULTILINE)
+DOCUMENTCLASS = re.compile(r"\\documentclass(?=\s|\[|\{)")
 
 
-def find_main_tex(repo: Repository) -> Path:
-    r"""Guess the main LaTeX file: the tracked .tex file with a \documentclass.
+def uncomment_tex(text: str) -> str:
+    """Remove comments, keeping escaped percent signs and line positions."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        backslashes = 0
+        for position, character in enumerate(line):
+            if character == "%" and backslashes % 2 == 0:
+                line = line[:position] + "\n"
+                break
+            backslashes = backslashes + 1 if character == "\\" else 0
+        lines.append(line)
+    return "".join(lines)
 
-    The original script used `git ls-files | grep .tex`, which matched any file
-    name containing "tex" -- `context.bib` among them -- and then gave up as
-    soon as the repository held more than one .tex file. Looking for
-    \documentclass instead means that a document split into chapters is
-    identified correctly.
+
+def find_main_tex(repo: Repository, source_root: Path | None = None) -> Path:
+    r"""Find a main document in the selected snapshot, at any nesting depth.
+
+    Prefer the first directory scope, walking from the invocation directory to
+    the repository root, that contains main documents. Ambiguity is explicit:
+    unrelated documents are never paired or selected by filename order.
     """
+    top = Path(source_root) if source_root is not None else repo.root
+    names = directory_files(top) if source_root is not None else repo.tracked_files()
     candidates = []
-    for name in repo.tracked_files():
-        if name.suffix != ".tex":
+    for name in names:
+        if name.suffix.lower() != ".tex":
             continue
         try:
-            text = (repo.root / name).read_text(encoding="utf-8", errors="replace")
+            text = (top / name).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if DOCUMENTCLASS.search(text):
+        if DOCUMENTCLASS.search(uncomment_tex(text)):
             candidates.append(name)
-
     if not candidates:
-        raise GitLPDFError("no LaTeX file with a \\documentclass found: use --main")
-    if len(candidates) == 1:
-        return candidates[0]
-
-    # several main files: prefer the ones below the directory we were called from
-    here = [c for c in candidates if repo.prefix and str(c).startswith(repo.prefix)]
-    if len(here) == 1:
-        return here[0]
-
-    found = "\n  ".join(str(c) for c in sorted(here or candidates))
-    raise GitLPDFError(
-        f"several main LaTeX files found, use --main to choose one:\n  {found}"
-    )
+        raise GitLPDFError("no LaTeX file with a \\documentclass found in this source: use --main")
+    scope = Path(repo.prefix)
+    while True:
+        here = sorted(name for name in candidates if name.is_relative_to(scope))
+        if len(here) == 1:
+            debug(f"selected main file {here[0]} from {top}")
+            return here[0]
+        if len(here) > 1:
+            found = "\n  ".join(str(name) for name in here)
+            raise GitLPDFError(
+                f"several main LaTeX files found, use --main to choose one:\n  {found}"
+            )
+        if scope == Path("."):
+            break
+        scope = scope.parent
+    raise GitLPDFError("no main LaTeX file found: use --main")
 
 
 # ---------------------------------------------------------------------------
@@ -368,75 +410,125 @@ LATEXMK_ENGINE = {
 }
 
 
-def latex_environment(repo: Repository, source_directory: Path) -> dict:
-    """TEXINPUTS that also looks in the real repository, for local .sty files."""
+def latex_environment(
+    repo: Repository,
+    source_root: Path,
+    source_directory: Path | None = None,
+    live_inputs: bool = False,
+) -> dict:
+    """Search the extracted document and tree before personal TeX inputs."""
     env = dict(os.environ)
-    inputs = env.get("TEXINPUTS", "")
-    if not inputs:
-        inputs = ".:"
-    env["TEXINPUTS"] = f"{inputs}{source_directory}:{repo.root}//:"
+    source_root = Path(source_root).resolve()
+    source_directory = Path(source_directory or source_root).resolve()
+    for variable in ("TEXINPUTS", "BIBINPUTS", "BSTINPUTS"):
+        paths = [".", str(source_directory), f"{source_root}//"]
+        if live_inputs:
+            relative = source_directory.relative_to(source_root)
+            paths += [str(repo.root / relative), f"{repo.root}//"]
+        for entry in env.get(variable, "").split(os.pathsep):
+            if not entry:
+                continue
+            # Remap inherited absolute live-repository paths into this snapshot.
+            # Explicit user paths outside the repository remain available.
+            recursive = entry.endswith("//")
+            path = Path(os.path.expandvars(entry[:-2] if recursive else entry)).expanduser()
+            if not live_inputs and path.is_absolute():
+                try:
+                    relative = path.resolve().relative_to(repo.root.resolve())
+                except ValueError:
+                    pass
+                else:
+                    entry = str(source_root / relative) + ("//" if recursive else "")
+            paths.append(entry)
+        env[variable] = os.pathsep.join([*dict.fromkeys(paths), ""])
     return env
+
+
+def run_build_command(command: list, directory: Path, env: dict, transcript: Path) -> list[str]:
+    """Record command output and status, even when a usable PDF is produced."""
+    label = shlex.join(str(argument) for argument in command)
+    with transcript.open("a", encoding="utf-8") as log:
+        log.write(f"$ {label}\n")
+        try:
+            result = run(command, cwd=directory, check=False, env=env, return_result=True)
+        except GitLPDFError as error:
+            log.write(str(error) + "\n")
+            raise
+        for output in (result.stdout, result.stderr):
+            if output:
+                text = output.decode("utf-8", "replace") if isinstance(output, bytes) else output
+                log.write(text)
+                if not text.endswith("\n"):
+                    log.write("\n")
+                if verbose:
+                    print(text, end="" if text.endswith("\n") else "\n", file=sys.stderr)
+        log.write(f"[exit status {result.returncode}]\n\n")
+    return [f"{label} exited with status {result.returncode}"] if result.returncode else []
 
 
 def compile_tex(
     repo: Repository,
     tex_file: Path,
-    source_directory: Path,
+    source_root: Path,
     engine: str,
     engine_options: list[str],
+    *,
+    strict: bool = False,
+    warnings: list[str] | None = None,
+    live_inputs: bool = False,
 ) -> Path:
-    r"""Compile `tex_file` and return the PDF (or DVI) that it produces.
+    r"""Compile beside the selected main file, using only its source snapshot.
 
-    LaTeX is always run *in the directory holding the file*, which is what the
-    original script failed to do: it ran `pdflatex chapters/thesis` from the top
-    of the tree so that \input{sections/intro} could not be found and the output
-    was written to the wrong directory.
+    A nonzero compiler/BibTeX status is always reported. By default an output
+    can still be delivered for reviewing imperfect diffs; --strict rejects it.
     """
     wanted = tex_file.with_suffix(".dvi" if engine == "latex" else ".pdf")
     wanted.unlink(missing_ok=True)
-    env = latex_environment(repo, source_directory)
-
+    transcript = tex_file.with_suffix(".build.log")
+    transcript.write_text("", encoding="utf-8")
+    env = latex_environment(repo, source_root, tex_file.parent, live_inputs=live_inputs)
     if shutil.which("latexmk"):
-        # -cd runs latex in the directory of the source file and -f carries on
-        # after errors, since a document with errors often still gives a usable
-        # PDF -- which is exactly what you want when reviewing a diff.
         command = ["latexmk", "-cd", "-f", "-interaction=nonstopmode"]
         command.append(LATEXMK_ENGINE.get(engine, "-pdf"))
         if engine not in LATEXMK_ENGINE:
-            command.append(f"-pdflatex={engine} %O %S")
+            quoted_engine = subprocess.list2cmdline([engine]) if sys.platform.startswith("win") else shlex.quote(engine)
+            command.append(f"-pdflatex={quoted_engine} %O %S")
         command += engine_options + [tex_file.name]
-        run(command, cwd=tex_file.parent, check=False, capture=not verbose, env=env)
+        failures = run_build_command(command, tex_file.parent, env, transcript)
     else:
         debug("latexmk not found: falling back to running latex directly")
-        run_latex_by_hand(tex_file, engine, engine_options, env)
-
+        failures = run_latex_by_hand(tex_file, engine, engine_options, env) or []
+    diagnostics = f"see {tex_file.with_suffix('.log')} and {transcript}"
     if not wanted.is_file():
+        detail = "; ".join(failures)
         raise GitLPDFError(
-            f"unable to latex {tex_file.name}: see {tex_file.with_suffix('.log')}"
+            f"unable to latex {tex_file.name}: {detail + '; ' if detail else ''}{diagnostics}"
         )
+    if failures:
+        message = "; ".join(failures) + f"; {diagnostics}"
+        if strict:
+            raise GitLPDFError(f"build failed (--strict): {message}")
+        print(f"git {prog_name()}: warning: {message}", file=sys.stderr)
+        if warnings is not None:
+            warnings.append(message)
     return wanted
 
 
 def run_latex_by_hand(
     tex_file: Path, engine: str, engine_options: list[str], env: dict
-) -> None:
-    """Run latex, bibtex and latex again, for installations without latexmk."""
+) -> list[str]:
+    """Run LaTeX, BibTeX and LaTeX again, retaining every failed status."""
     directory, job = tex_file.parent, tex_file.stem
     latex = [engine, "-interaction=nonstopmode"] + engine_options + [tex_file.name]
-
-    run(latex, cwd=directory, check=False, capture=not verbose, env=env)
+    transcript = tex_file.with_suffix(".build.log")
+    failures = run_build_command(latex, directory, env, transcript)
     aux = directory / f"{job}.aux"
     if aux.is_file() and aux.stat().st_size:
         if r"\bibdata" in aux.read_text(encoding="utf-8", errors="replace"):
-            run(
-                ["bibtex", job],
-                cwd=directory,
-                check=False,
-                capture=not verbose,
-                env=env,
-            )
-            run(latex, cwd=directory, check=False, capture=not verbose, env=env)
-        run(latex, cwd=directory, check=False, capture=not verbose, env=env)
+            failures += run_build_command(["bibtex", job], directory, env, transcript)
+            failures += run_build_command(latex, directory, env, transcript)
+        failures += run_build_command(latex, directory, env, transcript)
+    return failures
 
 
 # ---------------------------------------------------------------------------
@@ -444,19 +536,23 @@ def run_latex_by_hand(
 # ---------------------------------------------------------------------------
 
 
-def lpdf(options, repo: Repository, tex: Path, tmp: Path) -> Path:
+def lpdf(options, repo: Repository, tex: Path | None, tmp: Path) -> Path:
     materialise(repo, options.old, tmp)
-
+    tex = tex if tex is not None else find_main_tex(repo, tmp)
     tex_file = tmp / tex
     if not tex_file.is_file():
         raise GitLPDFError(f"{tex} does not exist in {options.old}")
 
     add_banner(tex_file, options.banner or repo.describe(options.old))
     output = compile_tex(
-        repo, tex_file, repo.root / tex.parent, options.latex, options.latex_opt
+        repo, tex_file, tmp, options.latex, options.latex_opt,
+        strict=options.strict, warnings=getattr(options, "build_warnings", None),
+        live_inputs=options.live_inputs,
     )
 
     tag = "latest" if options.old == WORKING_COPY else options.old
+    if Path(tag).is_dir():
+        tag = Path(tag).name
     return deliver(options, repo, output, tex, f"{sanitise(tag)}-{tex.stem}")
 
 
@@ -465,7 +561,191 @@ def lpdf(options, repo: Repository, tex: Path, tmp: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def ldiff(options, repo: Repository, tex: Path, tmp: Path) -> Path:
+def prepare_diff_inputs(
+    repo: Repository, source_root: Path, main: Path, live_inputs: bool = False
+) -> None:
+    r"""Resolve static inputs before latexdiff's relative-only flattening.
+
+    References are rewritten relative to the main file, independently for each
+    snapshot. Comments, verbatim text, and dynamic filenames are left alone.
+    Only reachable files inside the extracted snapshot are ever modified.
+    """
+    root, main = Path(source_root).resolve(), Path(main).resolve()
+    base, names = main.parent, directory_files(root)
+    visited, active = set(), []
+    literals = {"verbatim", "verbatim*", "Verbatim", "Verbatim*", "BVerbatim",
+                "LVerbatim", "lstlisting", "minted", "comment", "filecontents",
+                "filecontents*"}
+
+    def variants(value):
+        return [value] if Path(value).suffix else [value + ".tex", value]
+
+    def locate(top, manifest, value):
+        for variant in variants(value):
+            direct = (top / variant).resolve()
+            if direct.is_relative_to(top) and direct.is_file():
+                return direct
+        if ".." in Path(value).parts:
+            return None
+        for variant in variants(value):
+            ending = Path(variant).parts
+            matches = sorted({(top / name).resolve() for name in manifest
+                              if name.parts[-len(ending):] == ending
+                              and (top / name).is_file()
+                              and (top / name).resolve().is_relative_to(top)})
+            if len(matches) > 1:
+                found = "\n  ".join(str(path.relative_to(top)) for path in matches)
+                raise GitLPDFError(
+                    f"ambiguous input {value!r}; use a more specific input path:\n  {found}"
+                )
+            if matches:
+                return matches[0]
+        return None
+
+    def resolve(value):
+        path = Path(value).expanduser()
+        if path.is_absolute():
+            path = path.resolve()
+            if not path.is_relative_to(root):
+                try:
+                    relative = path.relative_to(repo.root.resolve())
+                except ValueError:
+                    return path if live_inputs and path.is_file() else None
+                if not live_inputs:
+                    path = root / relative
+            return path if path.is_file() else None
+        for variant in variants(value):
+            path = (base / variant).resolve()
+            if path.is_file() and path.is_relative_to(root):
+                return path
+        found = locate(root, names, value)
+        if found is not None:
+            return found
+        if live_inputs:
+            live_base = repo.root / base.relative_to(root)
+            for variant in variants(value):
+                path = (live_base / variant).resolve()
+                if path.is_file():
+                    return path
+            return locate(repo.root, repo.tracked_files(), value)
+        return None
+
+    def relative(path):
+        # File::Spec->catfile appends an absolute second argument, so use a
+        # relative path rather than an absolute one for latexdiff.
+        return Path(os.path.relpath(path, base)).as_posix()
+
+    def mask_literals(text):
+        """Blank literal/comment spans without changing any character offsets."""
+        masked, position = list(text), 0
+        def blank(start, end):
+            masked[start:end] = ["\n" if c == "\n" else " " for c in text[start:end]]
+        while position < len(text):
+            start = position
+            if text[position] == "%":
+                end = text.find("\n", position)
+                position = len(text) if end < 0 else end
+                blank(start, position)
+                continue
+            if text[position] != "\\":
+                position += 1
+                continue
+            position += 1
+            command_start = position
+            while position < len(text) and text[position].isalpha():
+                position += 1
+            command = text[command_start:position]
+            if not command:
+                position += 1
+                blank(start, position)
+                continue
+            if command in ("verb", "lstinline"):
+                if position < len(text) and text[position] == "*":
+                    position += 1
+                if command == "lstinline" and position < len(text) and text[position] == "[":
+                    end = text.find("]", position + 1)
+                    position = len(text) if end < 0 else end + 1
+                if position < len(text) and not text[position].isspace():
+                    delimiter = "}" if text[position] == "{" else text[position]
+                    end = text.find(delimiter, position + 1)
+                    position = len(text) if end < 0 else end + 1
+                blank(start, position)
+            elif command == "begin":
+                argument = re.match(r"\s*\{([^{}]*)\}", text[position:])
+                if argument and argument[1] in literals:
+                    closing = "\\end{" + argument[1] + "}"
+                    end = text.find(closing, position + argument.end())
+                    position = len(text) if end < 0 else end + len(closing)
+                    blank(start, position)
+        return "".join(masked)
+
+    def transform(text):
+        code = mask_literals(text)
+        pattern = re.compile(
+            r'\\(?P<command>input|include|includeonly)(?![A-Za-z])\s*'
+            r'(?P<argument>\{(?P<braced>[^{}]*)\}|(?P<bare>"[^"\n]*"|[^\s\\{}%]+))'
+        )
+        replacements, dependencies = [], []
+
+        def name(value):
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] == '"':
+                value = value[1:-1]
+            return value if value and not any(c in value for c in "\\{}#$%\n\r") else None
+
+        for match in pattern.finditer(code):
+            command = match["command"]
+            if command != "input" and match["braced"] is None:
+                continue
+            group = "braced" if match["braced"] is not None else "bare"
+            value = text[match.start(group):match.end(group)]
+            if command == "includeonly":
+                values = [name(item) for item in value.split(",")]
+                if not all(values):
+                    continue
+                rewritten = []
+                for item in values:
+                    path = resolve(item)
+                    rewritten.append(relative(path).removesuffix(".tex") if path else item)
+                replacement = ",".join(rewritten)
+            else:
+                value = name(value)
+                if value is None:
+                    continue
+                path = resolve(value)
+                if path is None:
+                    continue
+                replacement = relative(path)
+                if path.is_relative_to(root):
+                    dependencies.append(path)
+            replacements.append((match.start("argument"), match.end("argument"),
+                                 "{" + replacement + "}"))
+        for start, end, replacement in reversed(replacements):
+            text = text[:start] + replacement + text[end:]
+        return text, dependencies
+
+    def visit(path):
+        if path in active:
+            cycle = " -> ".join(str(item.relative_to(root)) for item in [*active, path])
+            raise GitLPDFError(f"cyclic static LaTeX inputs: {cycle}")
+        if path in visited:
+            return
+        active.append(path)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        prepared, dependencies = transform(text)
+        for dependency in dependencies:
+            visit(dependency)
+        if prepared != text:
+            path.write_text(prepared, encoding="utf-8")
+        active.pop()
+        visited.add(path)
+
+    if not main.is_relative_to(root):
+        raise GitLPDFError("the diff main file must be inside its extracted source")
+    visit(main)
+
+
+def ldiff(options, repo: Repository, tex: Path | None, tmp: Path) -> Path:
     if options.old == options.new:
         raise GitLPDFError(
             f"{options.old} and {options.new} are the same, nothing to compare"
@@ -473,11 +753,16 @@ def ldiff(options, repo: Repository, tex: Path, tmp: Path) -> Path:
 
     materialise(repo, options.old, tmp / "old")
     materialise(repo, options.new, tmp / "new")
-
-    old_tex, new_tex = tmp / "old" / tex, tmp / "new" / tex
+    tex = tex if tex is not None else find_main_tex(repo, tmp / "new")
+    old_main = repo.relative(options.old_main) if options.old_main else tex
+    old_tex, new_tex = tmp / "old" / old_main, tmp / "new" / tex
     for name, path in (("old", old_tex), ("new", new_tex)):
         if not path.is_file():
-            raise GitLPDFError(f"{tex} does not exist in the {name} version")
+            guidance = "; use --old-main for a renamed main file" if name == "old" else ""
+            raise GitLPDFError(f"{path.relative_to(tmp / name)} does not exist in the {name} version{guidance}")
+
+    prepare_diff_inputs(repo, tmp / "old", old_tex, options.live_inputs)
+    prepare_diff_inputs(repo, tmp / "new", new_tex, options.live_inputs)
 
     # Write the diff beside the new version of the file so that \includegraphics
     # and any other relative paths still resolve. latexdiff --flatten inlines
@@ -488,6 +773,7 @@ def ldiff(options, repo: Repository, tex: Path, tmp: Path) -> Path:
         + options.ldiff_options
         + [f"--type={options.latexdiff_type}", old_tex, new_tex],
         cwd=tmp,
+        env=latex_environment(repo, tmp / "new", new_tex.parent, options.live_inputs),
     )
     diff_tex.write_text(
         recolour(diff.replace("\r", ""), options.add_colour), encoding="utf-8"
@@ -498,11 +784,14 @@ def ldiff(options, repo: Repository, tex: Path, tmp: Path) -> Path:
     )
     add_banner(diff_tex, banner)
     output = compile_tex(
-        repo, diff_tex, repo.root / tex.parent, options.latex, options.latex_opt
+        repo, diff_tex, tmp / "new", options.latex, options.latex_opt,
+        strict=options.strict, warnings=getattr(options, "build_warnings", None),
+        live_inputs=options.live_inputs,
     )
 
     if options.keep:
         keep = (repo.root / tex).with_name(diff_tex.name)
+        keep.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(diff_tex, keep)
         print(f"LaTeX diff written to {display(keep)}")
 
@@ -580,7 +869,7 @@ def deliver(options, repo: Repository, output: Path, tex: Path, stem: str) -> Pa
     print(f"{display(destination)} created")
 
     if options.open:
-        run([options.open, destination], check=False, capture=True)
+        open_output(options.open, destination)
     return destination
 
 
@@ -589,73 +878,313 @@ def deliver(options, repo: Repository, output: Path, tex: Path, stem: str) -> Pa
 # ---------------------------------------------------------------------------
 
 
+def open_output(command: str, destination: Path) -> None:
+    """Open Windows defaults without treating cmd.exe's start as a program."""
+    if sys.platform.startswith("win") and command == "start":
+        os.startfile(str(destination))
+    else:
+        run([command, destination], check=False, capture=True)
+
+
+def windows_launcher(mode: str, runtime: Path, relative: bool = False) -> str:
+    """A native command-prompt launcher, without symlinks or the py launcher."""
+    target = "%~dp0git-ldiff.py" if relative else str(runtime).replace("%", "%%")
+    return ("@echo off\nsetlocal DisableDelayedExpansion\n"
+            f'python "{target}" --mode={mode} %*\n'
+            "exit /b %errorlevel%\n")
+
+
+def git_windows_launcher(mode: str, runtime: Path) -> str:
+    """Git for Windows finds extensionless scripts, rather than .cmd files."""
+    target = shlex.quote(runtime.as_posix())
+    return f'#!/bin/sh\nexec python {target} --mode={mode} "$@"\n'
+
+
+def write_launcher(path: Path, content: str, executable: bool = False) -> None:
+    """Replace launcher files atomically without following existing symlinks."""
+    descriptor, temporary = tempfile.mkstemp(prefix="." + path.name + "-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(content.encode("utf-8"))
+        Path(temporary).chmod(0o755 if executable else 0o644)
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def install_windows(where: Path, me: Path, link: bool) -> None:
+    """Install native and Git-dispatch launchers without symbolic links."""
+    runtime = where / "git-ldiff.py"
+    targets = [where / ("git-" + mode + suffix)
+               for mode in ("ldiff", "lpdf") for suffix in ("", ".cmd")]
+    if me in targets:
+        raise GitLPDFError("choose an installation directory outside the source checkout")
+    for target in [*targets, runtime]:
+        if target.is_dir():
+            raise GitLPDFError(f"{target} is a directory")
+    if not link and runtime != me:
+        descriptor, temporary = tempfile.mkstemp(prefix=".git-ldiff-", dir=where)
+        os.close(descriptor)
+        try:
+            shutil.copy2(me, temporary)
+            os.replace(temporary, runtime)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+        print(f"{me} copied to {runtime}")
+    elif link and runtime != me:
+        bootstrap = ("#!/usr/bin/env python3\nimport runpy\n"
+                     f"runpy.run_path({ascii(str(me))}, run_name='__main__')\n")
+        write_launcher(runtime, bootstrap, executable=True)
+        print(f"{runtime} -> {me}")
+    for mode in ("ldiff", "lpdf"):
+        native = where / f"git-{mode}.cmd"
+        write_launcher(native, windows_launcher(mode, runtime, relative=True).replace("\n", "\r\n"))
+        script = where / f"git-{mode}"
+        write_launcher(script, git_windows_launcher(mode, me if link else runtime), executable=True)
+        print(f"{native} and {script} -> {runtime}")
+
+
 def install(location: str | None, link: bool) -> None:
-    where = Path(location).expanduser() if location else Path.home() / "bin"
+    where = (Path(location).expanduser() if location else Path.home() / "bin").resolve()
     if not where.is_dir():
         raise GitLPDFError(f"{where} is not a directory")
     me = Path(__file__).resolve()
+    if sys.platform.startswith("win"):
+        install_windows(where, me, link)
+        return
 
     ldiff_link, lpdf_link = where / "git-ldiff", where / "git-lpdf"
     for target in (ldiff_link, lpdf_link):
-        if target.exists() or target.is_symlink():
-            target.unlink()
+        if target.is_dir() and not target.is_symlink():
+            raise GitLPDFError(f"{target} is a directory")
     if link:
-        ldiff_link.symlink_to(me)
-        print(f"{ldiff_link} -> {me}")
+        for target in (ldiff_link, lpdf_link):
+            # Invoking an installed copy must never unlink its own source or
+            # replace it with a symlink pointing to itself.
+            if target == me:
+                continue
+            if target.exists() or target.is_symlink():
+                target.unlink()
+            target.symlink_to(me)
+            print(f"{target} -> {me}")
     else:
-        shutil.copy2(me, ldiff_link)
+        if ldiff_link != me:
+            descriptor, temporary = tempfile.mkstemp(prefix=".git-ldiff-", dir=where)
+            os.close(descriptor)
+            try:
+                shutil.copy2(me, temporary)
+                Path(temporary).chmod(0o755)
+                os.replace(temporary, ldiff_link)
+            finally:
+                Path(temporary).unlink(missing_ok=True)
         ldiff_link.chmod(0o755)
         print(f"{me} copied to {ldiff_link}")
-    lpdf_link.symlink_to(ldiff_link if not link else me)
-    print(f"{lpdf_link} -> {ldiff_link if not link else me}")
+        if lpdf_link.exists() or lpdf_link.is_symlink():
+            lpdf_link.unlink()
+        lpdf_link.symlink_to(ldiff_link)
+        print(f"{lpdf_link} -> {ldiff_link}")
+
+
+def readme_text() -> str:
+    """Render deterministic Markdown from the introduction and both CLI modes."""
+    header = [
+        re.sub(r"^##[ ]?", "", line)
+        for line in Path(__file__).resolve().read_text(encoding="utf-8").split("\n\n", 1)[0].splitlines()
+        if line.startswith("##")
+    ]
+    parts = ["\n".join(header).rstrip()]
+    for mode in ("ldiff", "lpdf"):
+        usage = parser(mode).format_help().rstrip()
+        parts.append(f"## Usage for `git {mode}`\n\n```text\n{usage}\n```")
+    parts.append(README_FOOTER.strip())
+    return "\n\n".join(parts) + "\n"
 
 
 def generate_readme() -> None:
-    """Rebuild README.rst from the ## comments at the top of this file."""
-    me = Path(__file__).resolve()
-    readme = me.parent / "README.rst"
-    header = [
-        re.sub(r"^##[ ]?", "", line)
-        for line in me.read_text(encoding="utf-8").splitlines()
-        if line.startswith("##")
-    ]
-
-    with readme.open("w", encoding="utf-8") as out:
-        out.write("\n".join(header))
-        for mode in ("ldiff", "lpdf"):
-            title = f"Usage for the {mode} script"
-            out.write(f"\n\n{title}\n{'-' * len(title)}\n\n::\n\n")
-            usage = parser(mode).format_help()
-            out.write("\n".join("  " + line for line in usage.splitlines()))
-        out.write(LINKS.format(date=time.strftime("%d %B %Y")))
+    """Rebuild README.md from the introduction and command-line definitions."""
+    readme = Path(__file__).resolve().parent / "README.md"
+    readme.write_text(readme_text(), encoding="utf-8")
     print(f"{readme} written")
 
 
-LINKS = """
+README_FOOTER = r"""
+## Development
 
-Licence
--------
-GNU General Public License, Version 3, 29 June 2007
+From the repository root, run:
+
+```sh
+./check_release
+```
+
+The first run creates a reusable project-local `.venv` using only Python's
+standard library. No package downloads or environment activation are needed.
+The checker inspects Git status, staged and unstaged whitespace, metadata,
+Python syntax, both command help pages, and generated README freshness.
+An uncommitted working tree fails the release check.
+
+Regression tests use temporary repositories and mocked build commands, run
+offline, and leave the checkout's documents untouched. Results are grouped;
+failures show diagnostics, and the full test output is saved in
+`.test-results/last-run.log`.
+
+```sh
+./check_release --checks-only  # Project checks without regression tests
+./check_release --tests-only   # Regression tests without project checks
+./check_release --verbose      # Include full test output
+./check_release --docs         # Regenerate the repository README.md
+./check_release --ctan-readme  # Export a CTAN README without Development
+./check_release --manual       # Build README.md and git-ldiff.tex/git-ldiff.pdf
+./check_release --ctan         # Check/test, then build the CTAN archive in the project root
+./check_release --ctan --force # Build the archive even if checks or tests fail
+python3 -B check_release --no-bootstrap  # Use the current Python environment
+python3 -B -m unittest discover -s tests -v
+GIT_LDIFF_TEX_TESTS=1 ./check_release --tests-only  # Real TeX integration builds
+```
+
+`./git-ldiff --readme` also regenerates this Markdown README. Help is formatted
+at a fixed width so regenerating it is independent of terminal dimensions.
+
+GitHub Actions runs the release checks on Python 3.10 and 3.14 on Ubuntu and
+Windows, plus Python 3.14 on macOS. Windows tests exercise copied and checkout
+installations, native launchers, and Git command dispatch. A separate Ubuntu
+job installs Pandoc and TeX, builds the manual, and runs the nested-document,
+historical-source, and bibliography integration tests.
+
+The PDF manual is generated from this README, using BibUpdate-style section
+headings and indented option descriptions. It omits the Installation and
+Development sections and web badges, and retains GitLdiff's sunset header.
+Building it requires Pandoc, latexmk, and pdfLaTeX. Its standalone LaTeX source includes the version
+metadata and can be compiled without the checkout's INI file or template.
+
+Use `./check_release --ctan` to run the release checks and regression tests,
+then prepare `git-ldiff-VERSION.tar.gz` in the repository's top directory only
+if they pass. A failed check or test leaves any existing archive unchanged.
+Use `./check_release --ctan -f` or `./check_release --ctan --force` to build
+despite failures; the checks and tests still run and report their results.
+A forced build returns success if the archive is created, but missing package
+files or a failed manual build still stop archive creation.
+
+Archive creation requires the same documentation tools and always builds a
+fresh manual in a temporary directory. The archive contains a single
+`git-ldiff/` directory with the
+program, Windows and Python launchers, release metadata, the GPL licence text,
+the standalone LaTeX/PDF manual, and a README without Development. The CTAN
+README also records the version and release date as plain text. Repository
+documentation is left unchanged. This build option does not upload the archive.
+
+The Windows `.cmd` launchers retain CRLF line endings. When submitting the
+archive, ask CTAN to preserve those line endings in the upload form's
+Administrative notes, as described in the
+[CTAN upload guidance](https://ctan.org/file/help/ctan/CTAN-upload-addendum).
+
+## Selecting a document
+
+Main-file discovery scans the selected source for `.tex` files containing an
+uncommented `\documentclass`. Included chapters and other fragments do not
+count as main documents. Paths and directory structure are preserved at every
+nesting depth.
+
+If there is more than one main document, the script searches from the directory
+where you invoked it toward the repository root. The first scope containing a
+unique main document selects it. Multiple main documents in that scope produce
+an error listing the candidates; use `--main` to choose explicitly. For example:
+
+```sh
+cd papers/algebra/chapters/deep
+# Find the main document in this paper's nearest enclosing directory:
+git lpdf HEAD
+# Both explicit paths below are relative to the current directory:
+git lpdf HEAD --main ../../main.tex
+git ldiff OLD NEW --main ../../current.tex --old-main ../../original.tex
+```
+
+For `git lpdf`, discovery runs in the requested commit, directory copy, or
+working-tree snapshot. For `git ldiff`, discovery runs in the newer source.
+The old main normally has the same repository-relative path; use `--old-main`
+when it was renamed. The script never guesses that two unrelated mains should
+be compared.
+
+## Source files and build diagnostics
+
+Working-tree snapshots contain tracked files, including their uncommitted
+changes. Add new inputs to Git before building. A directory source uses its
+own tracked files when it is a Git repository root; otherwise it copies its
+own regular files, excluding Git metadata and preserved build directories.
+Historical commits are extracted independently of the current file list.
+
+LaTeX, BibTeX, and bibliography-style lookup search the extracted document
+folder and source tree before inherited personal TeX paths. They do not fall
+back to the live repository. Absolute inherited paths into the live repository
+are remapped to the snapshot. Use `--live-inputs` to allow a live-repository
+fallback for missing support files. Explicit absolute paths in your documents
+or custom TeX configuration can still refer to files outside the snapshot.
+Diffs typeset using the newer source's support files.
+
+Before diffing, static `\input` and `\include` targets are resolved separately
+in each snapshot so shared files found through TeX's recursive search path are
+also expanded by latexdiff. Ambiguous shared filenames produce an error asking
+for a more specific input path. Macro-generated input filenames are left to
+latexdiff; use explicit static paths when changes in those files must be
+expanded and highlighted.
+
+A nonzero compiler or BibTeX status always produces a warning, even if it
+created an output PDF. By default that PDF can still be delivered for reviewing
+a diff. Use `--strict` to reject any such build before copying or opening its
+output. Diagnostic messages identify the failed command, status, TeX `.log`,
+and full command transcript in `.build.log`. Error and warning builds preserve
+their temporary files.
+
+`--tmp DIR` creates and preserves a fresh build subdirectory under `DIR` for
+each run. `--debug` and `--nocleaning` also preserve build files. Successful
+builds without these options are cleaned up.
+
+## Feature requests and bug reports
+
+Please submit feature requests and bug reports through the
+[Git-ldiff issue tracker](https://github.com/AndrewMathas/git-ldiff/issues).
+The [GitHub repository](https://github.com/AndrewMathas/git-ldiff) contains
+the source code and release information. Please provide enough detail to
+explain the request or reproduce the problem.
+
+For bug reports, please include:
+
+- The exact command, including options and revision names, the expected
+  result, and what actually happened.
+- The relevant error output or build logs, your operating system, and the
+  versions of Git, Python, latexdiff, latexmk, and the LaTeX engine used.
+- A minimal reproducible example: a small Git repository containing a main
+  `.tex` file and only the supporting files needed to demonstrate the problem.
+  For a diff, include both revisions being compared. Preserve nested
+  directories when they are relevant.
+
+A short sequence of commands that creates the example repository is also
+suitable. A few lines of LaTeX and one or two commits will often be enough.
+
+## Authors
+
+The initial versions of these programs were written by Andrew Mathas in
+June 2014 as Bash shell scripts. In September 2026, the code was converted
+to Python with assistance from ChatGPT, which was also used to substantially
+improve the programs.
+
+In accordance with [TeX Live's AI contribution guidance](https://tug.org/texlive/aipolicy.html),
+the package author has manually reviewed all generated code, verified its
+compatibility with the package's licence (GNU General Public License,
+version 3 or later), and thoroughly tested its functionality.
+
+## Licence
+
+GNU General Public License, version 3 or later.
 
 This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License (GPL_) as published by the Free
-Software Foundation, either version 3 of the License, or (at your option) any
-later version.
+the terms of the [GNU General Public License](https://www.gnu.org/licenses/gpl-3.0.html)
+as published by the Free Software Foundation, either version 3 of the License,
+or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
-Automatically generated {date}.
-
-.. References
-.. ..........
-.. _background: http://www.ctan.org/pkg/background
-.. _ctan: http://www.ctan.org/
-.. _git-latexdiff: https://github.com/git-latexdiff/git-latexdiff
-.. _latexdiff: http://www.ctan.org/pkg/latexdiff
-.. _latexmk: http://www.ctan.org/pkg/latexmk
-.. _GPL: http://www.gnu.org/licenses/gpl.html
 """
 
 
@@ -666,6 +1195,8 @@ Automatically generated {date}.
 
 def prog_name() -> str:
     """lpdf or ldiff, depending on the name that the script was invoked under."""
+    if len(sys.argv) > 1 and sys.argv[1] in ("--mode=ldiff", "--mode=lpdf"):
+        return sys.argv[1].split("=", 1)[1]
     called = Path(sys.argv[0]).name
     if "diff" in called:
         return "ldiff"
@@ -691,6 +1222,19 @@ the --safe and --verysafe options.
 """
 
 
+class HelpFormatter(argparse.RawDescriptionHelpFormatter):
+    """Use the same compact option labels across supported Python versions."""
+
+    def _format_action_invocation(self, action):
+        if not action.option_strings:
+            return super()._format_action_invocation(action)
+        label = ", ".join(action.option_strings)
+        if action.nargs != 0:
+            metavar = self._get_default_metavar_for_optional(action)
+            label += " " + self._format_args(action, metavar)
+        return label
+
+
 def parser(mode: str) -> argparse.ArgumentParser:
     diffing = mode == "ldiff"
     argue = argparse.ArgumentParser(
@@ -705,8 +1249,12 @@ def parser(mode: str) -> argparse.ArgumentParser:
             width=78,
         ),
         epilog=LDIFF_EPILOG if diffing else LPDF_EPILOG,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=lambda prog: HelpFormatter(prog, width=78),
     )
+    # Keep generated help stable across supported Python versions and terminals.
+    argue._optionals.title = "options"
+    if hasattr(argue, "color"):
+        argue.color = False
     add = argue.add_argument
 
     if diffing:
@@ -744,7 +1292,9 @@ def parser(mode: str) -> argparse.ArgumentParser:
         help="an option passed to latex, repeatable; options that start with a "
         "dash need the equals form: --latex-opt=-shell-escape",
     )
-    add("-m", "--main", metavar="TEXFILE", help="the main latex file")
+    add("-m", "--main", metavar="TEXFILE", help="the main LaTeX file, relative to the current directory")
+    add("--strict", action="store_true", help="fail on any compiler or BibTeX error, even if output exists")
+    add("--live-inputs", action="store_true", help="also search the live repository for missing support files")
     add("-n", "--nocleaning", action="store_true", help="keep the temporary directory")
     add(
         "-o",
@@ -758,9 +1308,10 @@ def parser(mode: str) -> argparse.ArgumentParser:
         metavar="PATH",
         help="where to write the PDF [beside the latex file]",
     )
-    add("-t", "--tmp", metavar="DIR", help="the temporary directory used for building")
+    add("-t", "--tmp", metavar="DIR", help="parent directory for a fresh, preserved build directory")
 
     if diffing:
+        add("--old-main", metavar="TEXFILE", help="the old main file when its path differs from --main")
         add("-k", "--keep", action="store_true", help="keep the latexdiff LaTeX file")
         add("-s", "--safe", action="store_true", help="more robust diff of mathematics")
         add(
@@ -797,7 +1348,7 @@ def parser(mode: str) -> argparse.ArgumentParser:
         metavar="DIR",
         help="link to the script from DIR [$HOME/bin]",
     )
-    add("--readme", action="store_true", help="regenerate README.rst")
+    add("--readme", action="store_true", help="regenerate README.md")
     return argue
 
 
@@ -828,8 +1379,12 @@ def latexdiff_options(options) -> list[str]:
 
 def main() -> int:
     global verbose
+    arguments = sys.argv[1:]
     mode = prog_name()
-    options = parser(mode).parse_args()
+    if arguments and arguments[0] in ("--mode=ldiff", "--mode=lpdf"):
+        mode = arguments[0].split("=", 1)[1]
+        arguments = arguments[1:]
+    options = parser(mode).parse_args(arguments)
     verbose = options.debug
 
     try:
@@ -844,40 +1399,38 @@ def main() -> int:
             return 0
 
         repo = Repository()
-        tex = repo.relative(options.main) if options.main else find_main_tex(repo)
-        if (
-            options.main
-            and not (repo.root / tex).is_file()
-            and options.old == WORKING_COPY
-        ):
-            raise GitLPDFError(f"unable to read {options.main}")
-        debug(f"repository {repo.root}, main file {tex}")
+        tex = repo.relative(options.main) if options.main else None
+        for name in ("old", "new"):
+            source = getattr(options, name, None)
+            if source is not None and source != WORKING_COPY and Path(source).expanduser().is_dir():
+                setattr(options, name, str(Path(source).expanduser().resolve()))
+        options.build_warnings = []
+        debug(f"repository {repo.root}, main file {tex or 'auto-detect from source'}")
 
         if mode == "ldiff":
             options.ldiff_options = latexdiff_options(options)
 
         keep_tmp = options.nocleaning or options.debug
-        tmp = (
-            Path(options.tmp).expanduser().resolve()
-            if options.tmp
-            else Path(tempfile.mkdtemp(prefix=f"git-{mode}-"))
-        )
-        tmp.mkdir(parents=True, exist_ok=True)
+        parent = Path(options.tmp).expanduser().resolve() if options.tmp else None
+        if parent is not None:
+            parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=f"git-{mode}-", dir=parent))
+        (tmp / ".git-ldiff-build").touch()
         debug(f"building in {tmp}")
 
         try:
             (ldiff if mode == "ldiff" else lpdf)(options, repo, tex, tmp)
-        except GitLPDFError:
+        except (GitLPDFError, OSError):
             # leave the build directory behind so that the log file mentioned
             # in the error message can actually be read
             keep_tmp = True
             raise
         finally:
-            if keep_tmp or options.tmp:
+            if keep_tmp or options.tmp or options.build_warnings:
                 print(f"build files left in {tmp}")
             else:
                 shutil.rmtree(tmp, ignore_errors=True)
-    except GitLPDFError as error:
+    except (GitLPDFError, OSError) as error:
         print(f"git {mode}: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
