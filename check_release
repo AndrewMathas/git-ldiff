@@ -766,13 +766,19 @@ def _require_manual_pdf(content):
     return content
 
 
-def _compile_manual(source):
-    """Build a fresh PDF from the exact documentation source being distributed."""
+def _manual_latexmk():
+    """Require the PDF build tool before starting any documentation conversion."""
     latexmk = shutil.which("latexmk")
     if latexmk is None:
         raise RuntimeError(
             "Manual PDF builds require latexmk and pdfLaTeX; install them with your TeX distribution."
         )
+    return latexmk
+
+
+def _compile_manual(source):
+    """Build a fresh PDF from the exact documentation source being distributed."""
+    latexmk = _manual_latexmk()
     with tempfile.TemporaryDirectory(prefix="git-ldiff-manual-") as directory:
         directory = Path(directory)
         (directory / "git-ldiff.tex").write_text(source, encoding="utf-8")
@@ -805,6 +811,7 @@ def _documentation_outputs(root, manual=False):
             raise RuntimeError(
                 "Manual builds require Pandoc (https://pandoc.org); install it and retry."
             )
+        _manual_latexmk()
         source = _manual_source(root, readme, _metadata(root, readme=readme), pandoc)
         outputs.update(
             {

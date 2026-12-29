@@ -229,7 +229,8 @@ class ManualTests(unittest.TestCase):
         old = (self.root / 'README.md').read_bytes()
         for missing in ('pandoc', 'latexmk'):
             with self.subTest(missing=missing), \
-                    patch.object(runner.shutil, 'which', side_effect=lambda name: None if name == missing else name):
+                    patch.object(runner.shutil, 'which', side_effect=lambda name: None if name == missing else name), \
+                    patch.object(runner, '_manual_run', side_effect=AssertionError('No external tool should run when a dependency is missing')):
                 with self.assertRaisesRegex(RuntimeError, 'Pandoc' if missing == 'pandoc' else 'latexmk'):
                     runner.build_documentation(self.root, manual=True)
         self.assertEqual((self.root / 'README.md').read_bytes(), old)

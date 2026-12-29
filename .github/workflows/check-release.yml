@@ -61,10 +61,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pandoc latexmk latexdiff texlive-latex-extra texlive-science \
-            texlive-fonts-recommended
-          for tool in git latexmk latexdiff pdflatex bibtex; do
+            texlive-fonts-recommended texlive-plain-generic
+          for tool in git pandoc latexmk latexdiff pdflatex bibtex kpsewhich; do
             command -v "$tool"
           done
+          kpsewhich ulem.sty
       - name: Check, run TeX regressions, and build the CTAN upload archive
         env:
           GIT_LDIFF_TEX_TESTS: "1"
