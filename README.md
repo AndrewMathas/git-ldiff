@@ -183,7 +183,8 @@ From the repository root, run:
 The first run creates a reusable project-local `.venv` using only Python's
 standard library. No package downloads or environment activation are needed.
 The checker inspects Git status, staged and unstaged whitespace, metadata,
-Python syntax, both command help pages, and generated README freshness.
+Python syntax, both command help pages, generated README freshness, and the
+manual's version, release date and layout against the INI file and template.
 An uncommitted working tree fails the release check.
 
 Regression tests use temporary repositories and mocked build commands, run
@@ -193,11 +194,11 @@ failures show diagnostics, and the full test output is saved in
 
 ```sh
 ./check_release --checks-only  # Project checks without regression tests
-./check_release --tests-only   # Regression tests without project checks
+./check_release -t             # Regression tests without project checks
 ./check_release --verbose      # Include full test output
-./check_release --docs         # Regenerate the repository README.md
-./check_release --ctan-readme  # Export a CTAN README without Development
-./check_release --manual       # Build README.md and git-ldiff.tex/git-ldiff.pdf
+./check_release -d             # Regenerate the repository README.md
+./check_release --ctan-readme   # Export doc/README.ctan.md without Development
+./check_release -m             # Build README.md and git-ldiff.tex/git-ldiff.pdf
 ./check_release --ctan         # Check/test, then build the CTAN archive in the project root
 ./check_release --ctan --force # Build the archive even if checks or tests fail
 python3 -B check_release --no-bootstrap  # Use the current Python environment
@@ -207,6 +208,10 @@ GIT_LDIFF_TEX_TESTS=1 ./check_release --tests-only  # Real TeX integration build
 
 `./git-ldiff --readme` also regenerates this Markdown README. Help is formatted
 at a fixed width so regenerating it is independent of terminal dimensions.
+The short options `-t`, `-d` and `-m` are aliases for `--tests-only`, `--docs`
+and `--manual`. The optional `doc/README.ctan.md` export is only a preview; the
+CTAN archive constructs its own `git-ldiff/README.md` directly and does not
+use a staging directory.
 
 GitHub Actions runs the release checks on Python 3.10 and 3.14 on Ubuntu and
 Windows, plus Python 3.14 on macOS. Windows tests exercise copied and checkout
@@ -219,6 +224,11 @@ headings and indented option descriptions. It omits the Installation and
 Development sections and web badges, and retains GitLdiff's sunset header.
 Building it requires Pandoc, latexmk, and pdfLaTeX. Its standalone LaTeX source includes the version
 metadata and can be compiled without the checkout's INI file or template.
+The generated `git-ldiff.tex` is tracked for review and CTAN distribution;
+the PDF remains an untracked build output. After changing the version, date,
+help text or template, run `./check_release --manual` and commit the refreshed
+LaTeX source with the change. The ordinary release checks validate its release
+metadata and layout without requiring Pandoc or TeX.
 
 Use `./check_release --ctan` to run the release checks and regression tests,
 then prepare `git-ldiff-VERSION.tar.gz` in the repository's top directory only
@@ -228,8 +238,11 @@ despite failures; the checks and tests still run and report their results.
 A forced build returns success if the archive is created, but missing package
 files or a failed manual build still stop archive creation.
 
-Archive creation requires the same documentation tools and always builds a
-fresh manual in a temporary directory. The archive contains a single
+Archive creation requires latexmk and pdfLaTeX, and always compiles the checked
+`git-ldiff.tex` in a temporary directory to produce a fresh PDF. Pandoc is
+needed only when regenerating the LaTeX source with `--manual`. A missing PDF
+or a manual with incorrect release metadata always prevents packaging, even
+with `--force`. The archive contains a single
 `git-ldiff/` directory with the
 program, Windows and Python launchers, release metadata, the GPL licence text,
 the standalone LaTeX/PDF manual, and a README without Development. The CTAN

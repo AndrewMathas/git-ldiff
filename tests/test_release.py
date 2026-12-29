@@ -6,6 +6,7 @@ import importlib.util
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -27,8 +28,9 @@ class ReleaseChecksTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="git-ldiff-release-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
-        for name in ("git-ldiff", "git-ldiff.ini", "README.md", "check_release"):
+        for name in ("git-ldiff", "git-ldiff.ini", "README.md", "check_release", "git-ldiff.tex"):
             shutil.copy2(ROOT / name, self.root / name)
+        shutil.copytree(ROOT / "doc", self.root / "doc")
         environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         environment.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
                            GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
@@ -45,12 +47,64 @@ class ReleaseChecksTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
 
     def test_current_project_passes_and_checks_do_not_write_files(self):
-        before = {path.name: path.read_bytes() for path in self.root.iterdir()}
+        before = {path.relative_to(self.root): path.read_bytes()
+                  for path in self.root.rglob("*") if path.is_file()}
         results = self.checks()
-        for name in ("metadata", "syntax", "CLI", "README"):
+        for name in ("metadata", "manual", "syntax", "CLI", "README"):
             self.assertEqual(results[name].status, "success", results[name].detail)
         self.assertEqual(results["repository"].status, "skip")
-        self.assertEqual({path.name: path.read_bytes() for path in self.root.iterdir()}, before)
+        self.assertEqual({path.relative_to(self.root): path.read_bytes()
+                          for path in self.root.rglob("*") if path.is_file()}, before)
+
+    def test_manual_version_and_release_date_must_match_metadata(self):
+        path = self.root / "git-ldiff.ini"
+        original = path.read_text(encoding="utf-8")
+        for key, value in (("version", "9.8.7"), ("release date", "1 January 2099 UTC")):
+            with self.subTest(metadata=key):
+                path.write_text(re.sub(r"^" + key + r"\s*=.*$", key + " = " + value,
+                                       original, flags=re.MULTILINE), encoding="utf-8")
+                result = self.checks()["manual"]
+                self.assertEqual(result.status, "failure")
+                self.assertIn("--manual", result.detail)
+
+    def test_manual_check_detects_each_displayed_version(self):
+        path = self.root / "git-ldiff.tex"
+        original = path.read_text(encoding="utf-8")
+        metadata = runner._metadata(self.root)
+        version = metadata["version"]
+        occurrences = (
+            "pdftitle={git-ldiff and git-lpdf - " + version + "}",
+            "{Version " + version + "};",
+            "Version " + version + " --- " + metadata["release date"],
+        )
+        for occurrence in occurrences:
+            with self.subTest(field=occurrence):
+                self.assertIn(occurrence, original)
+                path.write_text(original.replace(occurrence,
+                                                  occurrence.replace(version, "0.0.0"), 1),
+                                encoding="utf-8")
+                result = self.checks()["manual"]
+                self.assertEqual(result.status, "failure")
+                self.assertIn("--manual", result.detail)
+
+    def test_missing_or_incomplete_manual_source_fails(self):
+        path = self.root / "git-ldiff.tex"
+        original = path.read_text(encoding="utf-8")
+        path.unlink()
+        missing = self.checks()["manual"]
+        self.assertEqual(missing.status, "failure")
+        self.assertIn("--manual", missing.detail)
+        path.write_text(original.split("% END GENERATED README BODY", 1)[0], encoding="utf-8")
+        incomplete = self.checks()["manual"]
+        self.assertEqual(incomplete.status, "failure")
+        self.assertIn("--manual", incomplete.detail)
+
+    def test_manual_metadata_validation_needs_no_pandoc_or_tex(self):
+        metadata = runner._metadata(self.root)
+        expected = (self.root / "git-ldiff.tex").read_text(encoding="utf-8")
+        with patch.object(runner.subprocess, "run", side_effect=AssertionError("Unexpected external process")), \
+                patch.object(runner.shutil, "which", side_effect=AssertionError("Unexpected tool lookup")):
+            self.assertEqual(runner._checked_manual_source(self.root, metadata), expected)
 
     def test_stale_readme_fails_and_documentation_build_repairs_it(self):
         readme = self.root / "README.md"
@@ -70,6 +124,7 @@ class ReleaseChecksTests(unittest.TestCase):
         result = self.checks()["metadata"]
         self.assertEqual(result.status, "failure")
         self.assertIn("duplicate", result.detail)
+        self.assertEqual(self.checks()["manual"].status, "skip")
 
     def test_invalid_syntax_stops_cli_and_readme_execution(self):
         (self.root / "git-ldiff").write_text("def broken(\n")

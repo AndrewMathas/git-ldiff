@@ -76,7 +76,9 @@ class CtanReadmeTests(unittest.TestCase):
             with patch.object(runner.subprocess, 'run', side_effect=AssertionError('Unexpected external process')), \
                     patch.object(runner.sys, 'platform', 'linux'):
                 paths = runner.build_ctan_readme(root)
-            self.assertEqual(paths, ['dist/ctan/git-ldiff/README.md'])
+            self.assertEqual(paths, ['doc/README.ctan.md'])
+            self.assertFalse((root / 'README.ctan.md').exists())
+            self.assertFalse((root / 'dist').exists())
             self.assertEqual(repository_readme.read_bytes(), before)
             exported = (root / paths[0]).read_text(encoding='utf-8')
             self.assertIn('## Installation', exported)
@@ -92,7 +94,9 @@ class CtanReadmeTests(unittest.TestCase):
             shutil.copy2(ROOT / 'git-ldiff', root / 'git-ldiff')
             runner.build_ctan_readme(root)
             self.assertFalse((root / 'README.md').exists())
-            self.assertTrue((root / 'dist/ctan/git-ldiff/README.md').is_file())
+            self.assertTrue((root / 'doc/README.ctan.md').is_file())
+            self.assertFalse((root / 'README.ctan.md').exists())
+            self.assertFalse((root / 'dist').exists())
 
 
 if __name__ == '__main__':

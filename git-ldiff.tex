@@ -1,0 +1,687 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% git-ldiff manual: generated from README.md by check_release --manual.
+% Edit README's source and this template, then rebuild the manual.
+% Repository: https://github.com/AndrewMathas/git-ldiff
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[a4paper]{amsart}
+\usepackage[
+  layout=a4paper,
+  footskip=16mm,
+  hmargin=16mm,
+  includefoot,
+  top=0.05\paperheight,
+  bottom=0.12\paperheight,
+]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[svgnames]{xcolor}
+% A dark-red sunset, with latexdiff red/blue accents for the badges.
+\definecolor{DiffHeaderTop}{HTML}{560F1D}
+\definecolor{DiffHeaderMiddle}{HTML}{AD3426}
+\definecolor{DiffHeaderBottom}{HTML}{EF8B38}
+\definecolor{DiffHeaderBorder}{HTML}{7A2422}
+\definecolor{DiffCloudLight}{HTML}{FFE1B3}
+\definecolor{DiffCloudDark}{HTML}{4D1020}
+\definecolor{DiffDeleteInk}{HTML}{7A3342}
+\definecolor{DiffBadgePale}{HTML}{FBF0F2}
+\definecolor{DiffAddInk}{HTML}{244C78}
+\usepackage{booktabs}
+\usepackage{fvextra}
+\usepackage{needspace}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\makeatletter
+\newcommand{\GitLdiffOptionHeading}{\@startsection{paragraph}{4}{0pt}
+  {-6pt plus -2pt minus -1pt}{3pt}
+  {\normalfont\bfseries\color{NavyBlue}}}
+\makeatother
+\newenvironment{GitLdiffOptionDescription}
+  {\begin{list}{}{\setlength{\leftmargin}{2em}\setlength{\rightmargin}{0pt}%
+    \setlength{\listparindent}{0pt}%
+    \setlength{\topsep}{0pt}\setlength{\parsep}{4pt plus 1pt}%
+    \setlength{\itemsep}{0pt}}\item\relax}
+  {\end{list}}
+\usepackage{tikz}
+\usetikzlibrary{shadows.blur,fadings}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,urlcolor=SlateBlue]{hyperref}
+\hypersetup{
+  pdftitle={git-ldiff and git-lpdf - 1.1.0},
+  pdfauthor={Andrew Mathas},
+  pdfsubject={A script for producing diff and pdf files from a git repository containing latex documents},
+  pdfkeywords={Git, LaTeX, latexdiff, PDF, version control},
+}
+\tikzset{
+  shadowed/.style={
+    blur shadow={shadow blur steps=5},
+    draw=DiffHeaderBorder,shade,
+    rounded corners=8pt,
+    top color=DiffHeaderTop,
+    bottom color=DiffHeaderBottom,
+    middle color=DiffHeaderMiddle,
+  },
+  boxes/.style={
+    font=\sffamily\small,
+    inner sep=5pt,
+    rectangle,
+    rounded corners=8pt,
+    shade=false,
+    opacity=1,fill opacity=1,draw opacity=1,text opacity=1,
+    draw=DiffDeleteInk!45,fill=DiffBadgePale,
+  },
+  authorbox/.style={boxes,text=DiffDeleteInk},
+  versionbox/.style={boxes,text=DiffAddInk}
+}
+\tikzfading[name=DiffCloudFade,
+  inner color=transparent!0,outer color=transparent!100]
+\newcommand\GitLdiffTitle{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[yshift=-3cm] at (current page.north west)
+      {\begin{tikzpicture}[remember picture,overlay]
+        \draw[shadowed] (30mm,0) rectangle (\paperwidth-30mm,16mm);
+        % Soft, fixed cloud wisps: texture is clipped and drawn below all text.
+        \begin{scope}
+          \clip[rounded corners=8pt]
+            (30mm,0) rectangle (\paperwidth-30mm,16mm);
+          \foreach \cx/\cy/\rx/\ry/\alpha in {
+            .03/14.0/22/2.5/.16, .16/12.8/18/1.7/.12,
+            .29/14.6/27/2.4/.14, .44/13.4/21/1.5/.10,
+            .60/15.2/28/2.7/.15, .78/13.7/24/2.0/.13,
+            .96/14.5/26/2.8/.17, .08/3.8/28/2.0/.12,
+            .23/2.2/22/1.6/.15, .39/3.0/25/2.1/.11,
+            .57/1.4/30/2.2/.16, .75/3.5/23/1.7/.12,
+            .91/1.8/28/2.4/.16, .04/8.5/17/1.5/.08,
+            .96/8.0/20/1.8/.09}
+            \path[fill=DiffCloudLight,draw=none,opacity=\alpha,
+              path fading=DiffCloudFade]
+              ({30mm+\cx*(\paperwidth-60mm)},\cy mm)
+              ellipse[x radius=\rx mm,y radius=\ry mm];
+          \foreach \cx/\cy/\rx/\ry/\alpha in {
+            .12/11.0/24/1.8/.10, .34/15.0/30/1.5/.09,
+            .69/11.8/25/1.6/.08, .88/14.8/24/1.8/.10,
+            .20/4.8/26/1.4/.07, .64/4.2/30/1.6/.07}
+            \path[fill=DiffCloudDark,draw=none,opacity=\alpha,
+              path fading=DiffCloudFade]
+              ({30mm+\cx*(\paperwidth-60mm)},\cy mm)
+              ellipse[x radius=\rx mm,y radius=\ry mm];
+        \end{scope}
+        \node[white,font=\normalfont\Huge\sffamily\bfseries]
+          at (.5\paperwidth,8mm) {git-ldiff and git-lpdf};
+        \node[anchor=west,authorbox] at (4cm,0cm) {Andrew Mathas};
+        \node[anchor=east,versionbox] at (\paperwidth-4cm,0) {Version 1.1.0};
+      \end{tikzpicture}};
+  \end{tikzpicture}
+  \vspace*{20mm}
+}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}
+  {-16pt plus -4pt minus -2pt}{8pt}
+  {\normalfont\Large\sffamily\bfseries\color{NavyBlue}}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{0pt}
+  {-8pt plus -2pt minus -1pt}{3pt}
+  {\normalfont\normalsize\bfseries\color{NavyBlue}}}
+\def\ps@plain{%
+  \def\@evenfoot{\normalfont\small\thepage\hfill\textsf{git-ldiff and git-lpdf}}%
+  \def\@oddfoot{\normalfont\small Version 1.1.0 --- 29 December 2026 AEDT\hfill\thepage}%
+  \def\@evenhead{}%
+  \def\@oddhead{}%
+}
+\let\ps@firstpage\ps@plain
+\pagestyle{plain}
+\makeatother
+\begin{document}
+\raggedbottom
+\emergencystretch=3em
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\GitLdiffTitle
+
+% BEGIN GENERATED README BODY
+A Python script for producing PDF files from a Git repository that
+tracks LaTeX documents. There are two modes:
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{git\ ldiff}: uses latexdiff to produce a PDF that highlights
+  the differences between two commits
+\item
+  \texttt{git\ lpdf}: produces a PDF file for a given commit in the
+  repository
+\end{itemize}
+
+In both cases the commit information is printed as a banner down the
+left-hand margin of every page of the PDF. This script is partially
+motivated by
+\href{https://github.com/git-latexdiff/git-latexdiff}{git-latexdiff}.
+Run it from inside a Git repository. The executable names are
+\texttt{git-ldiff} and \texttt{git-lpdf}; Git\textquotesingle s
+external-command convention also makes them available as
+\texttt{git\ ldiff} and \texttt{git\ lpdf}.
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+git ldiff <commit>            # Compare a commit with the working copy
+git ldiff <commit1> <commit2> # Compare two commits
+git lpdf <commit>             # Typeset one commit
+\end{Verbatim}
+
+Documents spread over several directories are supported. The
+repository\textquotesingle s directory structure is preserved and LaTeX
+runs beside the main file, so relative \texttt{\textbackslash{}input}
+and \texttt{\textbackslash{}includegraphics} paths resolve correctly.
+
+\subsection*{\texorpdfstring{Usage for
+\texttt{git\ ldiff}}{Usage for git ldiff}}\label{usage-for-git-ldiff}
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+usage: git ldiff [-h] [-b BANNER] [-d] [-l LATEX] [--latex-opt OPT]
+                 [-m TEXFILE] [--strict] [--live-inputs] [-n] [-o COMMAND]
+                 [--output PATH] [-t DIR] [--old-main TEXFILE] [-k] [-s] [-S]
+                 [-T TYPE] [--add-colour RGB] [--install [DIR]]
+                 [--linkinstall [DIR]] [--readme]
+                 [OLD] [NEW]
+\end{Verbatim}
+
+Produce a PDF showing the differences between two versions of a LaTeX
+document in a git repository, with the versions being compared printed
+down the margin of every page.
+
+\Needspace{4\baselineskip}
+
+\subsubsection*{Arguments}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{OLD}}{OLD}}
+
+\begin{GitLdiffOptionDescription}
+
+the older version {[}HEAD{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{NEW}}{NEW}}
+
+\begin{GitLdiffOptionDescription}
+
+the newer version {[}the working copy{]}
+
+\end{GitLdiffOptionDescription}
+
+\Needspace{4\baselineskip}
+
+\subsubsection*{Options}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-h,\ -\/-help}}{-h, -\/-help}}
+
+\begin{GitLdiffOptionDescription}
+
+show this help message and exit
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-b,\ -\/-banner\ BANNER}}{-b, -\/-banner BANNER}}
+
+\begin{GitLdiffOptionDescription}
+
+the banner printed in the left-hand margin
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-d,\ -\/-debug}}{-d, -\/-debug}}
+
+\begin{GitLdiffOptionDescription}
+
+print what the script is doing
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-l,\ -\/-latex\ LATEX}}{-l, -\/-latex LATEX}}
+
+\begin{GitLdiffOptionDescription}
+
+the latex executable {[}pdflatex{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-latex-opt\ OPT}}{-\/-latex-opt OPT}}
+
+\begin{GitLdiffOptionDescription}
+
+an option passed to latex, repeatable; options that start with a dash
+need the equals form: -\/-latex-opt=-shell-escape
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-m,\ -\/-main\ TEXFILE}}{-m, -\/-main TEXFILE}}
+
+\begin{GitLdiffOptionDescription}
+
+the main LaTeX file, relative to the current directory
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-strict}}{-\/-strict}}
+
+\begin{GitLdiffOptionDescription}
+
+fail on any compiler or BibTeX error, even if output exists
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-live-inputs}}{-\/-live-inputs}}
+
+\begin{GitLdiffOptionDescription}
+
+also search the live repository for missing support files
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-n,\ -\/-nocleaning}}{-n, -\/-nocleaning}}
+
+\begin{GitLdiffOptionDescription}
+
+keep the temporary directory
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-o,\ -\/-open\ COMMAND}}{-o, -\/-open COMMAND}}
+
+\begin{GitLdiffOptionDescription}
+
+the command used to open the PDF ("" to not open it)
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-output\ PATH}}{-\/-output PATH}}
+
+\begin{GitLdiffOptionDescription}
+
+where to write the PDF {[}beside the latex file{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-t,\ -\/-tmp\ DIR}}{-t, -\/-tmp DIR}}
+
+\begin{GitLdiffOptionDescription}
+
+parent directory for a fresh, preserved build directory
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-old-main\ TEXFILE}}{-\/-old-main TEXFILE}}
+
+\begin{GitLdiffOptionDescription}
+
+the old main file when its path differs from -\/-main
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-k,\ -\/-keep}}{-k, -\/-keep}}
+
+\begin{GitLdiffOptionDescription}
+
+keep the latexdiff LaTeX file
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-s,\ -\/-safe}}{-s, -\/-safe}}
+
+\begin{GitLdiffOptionDescription}
+
+more robust diff of mathematics
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-S,\ -\/-verysafe}}{-S, -\/-verysafe}}
+
+\begin{GitLdiffOptionDescription}
+
+very robust diff of mathematics
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-T,\ -\/-latexdiff-type\ TYPE}}{-T, -\/-latexdiff-type TYPE}}
+
+\begin{GitLdiffOptionDescription}
+
+the type of diff used by latexdiff {[}CULINECHBAR{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-add-colour\ RGB}}{-\/-add-colour RGB}}
+
+\begin{GitLdiffOptionDescription}
+
+rgb colour for added text, "" to leave it blue {[}0.13,0.545,0.13{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-install\ {[}DIR{]}}}{-\/-install {[}DIR{]}}}
+
+\begin{GitLdiffOptionDescription}
+
+install the script into DIR {[}\$HOME/bin{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-linkinstall\ {[}DIR{]}}}{-\/-linkinstall {[}DIR{]}}}
+
+\begin{GitLdiffOptionDescription}
+
+link to the script from DIR {[}\$HOME/bin{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-readme}}{-\/-readme}}
+
+\begin{GitLdiffOptionDescription}
+
+regenerate README.md
+
+\end{GitLdiffOptionDescription}
+
+\Needspace{4\baselineskip}
+
+\subsubsection*{Examples}
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+git ldiff                    compare the last commit with the working copy
+git ldiff <commit>           compare <commit> with the working copy
+git ldiff <commit1> <commit2>
+git ldiff <directory> HEAD   compare a copy of the repository with HEAD
+\end{Verbatim}
+
+OLD and NEW are commits, or \texttt{-\/-} for the working copy, or a
+directory holding a copy of the repository. If latexdiff struggles with
+your mathematics then try the -\/-safe and -\/-verysafe options.
+
+\subsection*{\texorpdfstring{Usage for
+\texttt{git\ lpdf}}{Usage for git lpdf}}\label{usage-for-git-lpdf}
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+usage: git lpdf [-h] [-b BANNER] [-d] [-l LATEX] [--latex-opt OPT]
+                [-m TEXFILE] [--strict] [--live-inputs] [-n] [-o COMMAND]
+                [--output PATH] [-t DIR] [--install [DIR]]
+                [--linkinstall [DIR]] [--readme]
+                [COMMIT]
+\end{Verbatim}
+
+Produce a PDF of a LaTeX document in a git repository, with the commit
+information printed down the margin of every page.
+
+\Needspace{4\baselineskip}
+
+\subsubsection*{Arguments}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{COMMIT}}{COMMIT}}
+
+\begin{GitLdiffOptionDescription}
+
+the commit to typeset {[}the working copy{]}
+
+\end{GitLdiffOptionDescription}
+
+\Needspace{4\baselineskip}
+
+\subsubsection*{Options}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-h,\ -\/-help}}{-h, -\/-help}}
+
+\begin{GitLdiffOptionDescription}
+
+show this help message and exit
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-b,\ -\/-banner\ BANNER}}{-b, -\/-banner BANNER}}
+
+\begin{GitLdiffOptionDescription}
+
+the banner printed in the left-hand margin
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-d,\ -\/-debug}}{-d, -\/-debug}}
+
+\begin{GitLdiffOptionDescription}
+
+print what the script is doing
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-l,\ -\/-latex\ LATEX}}{-l, -\/-latex LATEX}}
+
+\begin{GitLdiffOptionDescription}
+
+the latex executable {[}pdflatex{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-latex-opt\ OPT}}{-\/-latex-opt OPT}}
+
+\begin{GitLdiffOptionDescription}
+
+an option passed to latex, repeatable; options that start with a dash
+need the equals form: -\/-latex-opt=-shell-escape
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-m,\ -\/-main\ TEXFILE}}{-m, -\/-main TEXFILE}}
+
+\begin{GitLdiffOptionDescription}
+
+the main LaTeX file, relative to the current directory
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-strict}}{-\/-strict}}
+
+\begin{GitLdiffOptionDescription}
+
+fail on any compiler or BibTeX error, even if output exists
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-live-inputs}}{-\/-live-inputs}}
+
+\begin{GitLdiffOptionDescription}
+
+also search the live repository for missing support files
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-n,\ -\/-nocleaning}}{-n, -\/-nocleaning}}
+
+\begin{GitLdiffOptionDescription}
+
+keep the temporary directory
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-o,\ -\/-open\ COMMAND}}{-o, -\/-open COMMAND}}
+
+\begin{GitLdiffOptionDescription}
+
+the command used to open the PDF ("" to not open it)
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-output\ PATH}}{-\/-output PATH}}
+
+\begin{GitLdiffOptionDescription}
+
+where to write the PDF {[}beside the latex file{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-t,\ -\/-tmp\ DIR}}{-t, -\/-tmp DIR}}
+
+\begin{GitLdiffOptionDescription}
+
+parent directory for a fresh, preserved build directory
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-install\ {[}DIR{]}}}{-\/-install {[}DIR{]}}}
+
+\begin{GitLdiffOptionDescription}
+
+install the script into DIR {[}\$HOME/bin{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-linkinstall\ {[}DIR{]}}}{-\/-linkinstall {[}DIR{]}}}
+
+\begin{GitLdiffOptionDescription}
+
+link to the script from DIR {[}\$HOME/bin{]}
+
+\end{GitLdiffOptionDescription}
+
+\GitLdiffOptionHeading*{\texorpdfstring{\texttt{-\/-readme}}{-\/-readme}}
+
+\begin{GitLdiffOptionDescription}
+
+regenerate README.md
+
+\end{GitLdiffOptionDescription}
+
+\Needspace{4\baselineskip}
+
+\subsubsection*{Examples}
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+git lpdf                     PDF of the current working copy, date stamped
+git lpdf b675cdf             PDF of the main LaTeX file as of commit b675cdf
+git lpdf --main paper/ms.tex HEAD~3
+git lpdf <directory>         PDF of the copy of the repository in <directory>
+\end{Verbatim}
+
+\subsection*{Selecting a document}\label{selecting-a-document}
+
+Main-file discovery scans the selected source for \texttt{.tex} files
+containing an uncommented \texttt{\textbackslash{}documentclass}.
+Included chapters and other fragments do not count as main documents.
+Paths and directory structure are preserved at every nesting depth.
+
+If there is more than one main document, the script searches from the
+directory where you invoked it toward the repository root. The first
+scope containing a unique main document selects it. Multiple main
+documents in that scope produce an error listing the candidates; use
+\texttt{-\/-main} to choose explicitly. For example:
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+cd papers/algebra/chapters/deep
+# Find the main document in this paper's nearest enclosing directory:
+git lpdf HEAD
+# Both explicit paths below are relative to the current directory:
+git lpdf HEAD --main ../../main.tex
+git ldiff OLD NEW --main ../../current.tex --old-main ../../original.tex
+\end{Verbatim}
+
+For \texttt{git\ lpdf}, discovery runs in the requested commit,
+directory copy, or working-tree snapshot. For \texttt{git\ ldiff},
+discovery runs in the newer source. The old main normally has the same
+repository-relative path; use \texttt{-\/-old-main} when it was renamed.
+The script never guesses that two unrelated mains should be compared.
+
+\subsection*{Source files and build
+diagnostics}\label{source-files-and-build-diagnostics}
+
+Working-tree snapshots contain tracked files, including their
+uncommitted changes. Add new inputs to Git before building. A directory
+source uses its own tracked files when it is a Git repository root;
+otherwise it copies its own regular files, excluding Git metadata and
+preserved build directories. Historical commits are extracted
+independently of the current file list.
+
+LaTeX, BibTeX, and bibliography-style lookup search the extracted
+document folder and source tree before inherited personal TeX paths.
+They do not fall back to the live repository. Absolute inherited paths
+into the live repository are remapped to the snapshot. Use
+\texttt{-\/-live-inputs} to allow a live-repository fallback for missing
+support files. Explicit absolute paths in your documents or custom TeX
+configuration can still refer to files outside the snapshot. Diffs
+typeset using the newer source\textquotesingle s support files.
+
+Before diffing, static \texttt{\textbackslash{}input} and
+\texttt{\textbackslash{}include} targets are resolved separately in each
+snapshot so shared files found through TeX\textquotesingle s recursive
+search path are also expanded by latexdiff. Ambiguous shared filenames
+produce an error asking for a more specific input path. Macro-generated
+input filenames are left to latexdiff; use explicit static paths when
+changes in those files must be expanded and highlighted.
+
+A nonzero compiler or BibTeX status always produces a warning, even if
+it created an output PDF. By default that PDF can still be delivered for
+reviewing a diff. Use \texttt{-\/-strict} to reject any such build
+before copying or opening its output. Diagnostic messages identify the
+failed command, status, TeX \texttt{.log}, and full command transcript
+in \texttt{.build.log}. Error and warning builds preserve their
+temporary files.
+
+\texttt{-\/-tmp\ DIR} creates and preserves a fresh build subdirectory
+under \texttt{DIR} for each run. \texttt{-\/-debug} and
+\texttt{-\/-nocleaning} also preserve build files. Successful builds
+without these options are cleaned up.
+
+\Needspace{8\baselineskip}
+
+\subsection*{Feature requests and bug
+reports}\label{feature-requests-and-bug-reports}
+
+Please submit feature requests and bug reports through the
+\href{https://github.com/AndrewMathas/git-ldiff/issues}{Git-ldiff issue
+tracker}. The \href{https://github.com/AndrewMathas/git-ldiff}{GitHub
+repository} contains the source code and release information. Please
+provide enough detail to explain the request or reproduce the problem.
+
+For bug reports, please include:
+
+\begin{itemize}
+\tightlist
+\item
+  The exact command, including options and revision names, the expected
+  result, and what actually happened.
+\item
+  The relevant error output or build logs, your operating system, and
+  the versions of Git, Python, latexdiff, latexmk, and the LaTeX engine
+  used.
+\item
+  A minimal reproducible example: a small Git repository containing a
+  main \texttt{.tex} file and only the supporting files needed to
+  demonstrate the problem. For a diff, include both revisions being
+  compared. Preserve nested directories when they are relevant.
+\end{itemize}
+
+A short sequence of commands that creates the example repository is also
+suitable. A few lines of LaTeX and one or two commits will often be
+enough.
+
+\subsection*{Authors}\label{authors}
+
+The initial versions of these programs were written by Andrew Mathas in
+June 2014 as Bash shell scripts. In September 2026, the code was
+converted to Python with assistance from ChatGPT, which was also used to
+substantially improve the programs.
+
+In accordance with \href{https://tug.org/texlive/aipolicy.html}{TeX
+Live\textquotesingle s AI contribution guidance}, the package author has
+manually reviewed all generated code, verified its compatibility with
+the package\textquotesingle s licence (GNU General Public License,
+version 3 or later), and thoroughly tested its functionality.
+
+\Needspace{12\baselineskip}
+
+\subsection*{Licence}\label{licence}
+
+GNU General Public License, version 3 or later.
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the
+\href{https://www.gnu.org/licenses/gpl-3.0.html}{GNU General Public
+License} as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+% END GENERATED README BODY
+\end{document}

@@ -1,9 +1,8 @@
 *.py[cod]
 .test-results/
 .venv/
-/dist/
+/doc/README.ctan.md
 __pycache__/
 git-ldiff.pdf
-git-ldiff.tex
 git-ldiff-*.tar.gz
 !/LICENSE.txt
